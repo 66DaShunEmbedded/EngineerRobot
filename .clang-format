@@ -1,0 +1,17 @@
+BasedOnStyle: Google
+
+IndentWidth: 4
+ColumnLimit: 120
+BreakBeforeBraces: Allman
+
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+
+BinPackParameters: false
+BinPackArguments: false
+
+PointerAlignment: Right
+DerivePointerAlignment: false
+
+AlignConsecutiveAssignments: true
+AlignConsecutiveMacros: true
