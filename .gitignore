@@ -1,0 +1,57 @@
+# Operating system metadata
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Desktop.ini
+Thumbs.db
+
+# Editor and language-server files
+.idea/
+.vscode/
+.cache/
+.history/
+.settings/
+
+# STM32CubeMX and STM32CubeIDE generated metadata
+.mxproject
+.project
+.cproject
+
+# CMake and Ninja build files
+build/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+build.ninja
+.ninja_deps
+.ninja_log
+compile_commands.json
+
+# Compiler and dependency files
+*.o
+*.obj
+*.d
+*.su
+
+# Libraries
+*.a
+
+# Firmware and linker output
+*.elf
+*.bin
+*.hex
+*.map
+*.lst
+*.rd
+
+# Debugger-generated and user-specific files
+*.dSYM/
+*.user
+*.jdebug.user
+
+# Temporary and patch files
+*.orig
+*.rej
+*~

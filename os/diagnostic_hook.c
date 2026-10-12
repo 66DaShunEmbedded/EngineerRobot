@@ -1,0 +1,74 @@
+/**
+ * @file diagnostic_hook.c
+ * @author JIANG Yicheng  RM2023 (EthenJ@outlook.sg)
+ * @brief
+ *
+ */
+
+#include "FreeRTOS.h"
+#include "task.h"
+
+typedef struct
+{
+    const char *file;
+    uint32_t line;
+} AssertInfo;
+
+volatile AssertInfo g_assert_info;
+
+static _Noreturn void HaltSystem(void)
+{
+    __disable_irq();
+
+    if ((CoreDebug->DHCSR & CoreDebug_DHCSR_C_DEBUGEN_Msk) != 0U)
+    {
+        __BKPT(0);
+    }
+
+    for (;;)
+    {
+    }
+}
+
+void vApplicationStackOverflowHook(TaskHandle_t task, char *task_name)
+{
+    (void)task;
+    (void)task_name;
+
+    /* One of your tasks has stack overflow hence we stop your code here.
+     * To solve this problem, you may try to:
+     *   1. Increase the stack size of the task
+     *   2. Check if you have any recursive function */
+    HaltSystem();
+}
+
+void vApplicationTaskReturnHook(void)
+{
+    /* One of your tasks has returned hence we stop your code here.
+     * To solve this problem, you may try to:
+     *   1. Check whether you have the infinite loop in your task
+     *   2. Check whether you have statement that may cause the task to return (eg. return, break) */
+    HaltSystem();
+}
+
+void vApplicationMallocFailedHook(void)
+{
+    /* Memory allocation failed hence we stop your code here.
+     * We do not allow you to use dynamic memory allocation in embedded development. */
+    HaltSystem();
+}
+
+void __cxa_pure_virtual(void)
+{
+    /* You have called a pure virtual function.
+     * What are you doing??? How you pass the compilation???? Check your code!!! */
+    HaltSystem();
+}
+
+_Noreturn void AssertFailed(const char *file, uint32_t line)
+{
+    g_assert_info.file = file;
+    g_assert_info.line = line;
+
+    HaltSystem();
+}
