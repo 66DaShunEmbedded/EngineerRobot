@@ -18,15 +18,8 @@ Thumbs.db
 .project
 .cproject
 
-# CMake and Ninja build files
+# Build outputs
 build/
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-CTestTestfile.cmake
-build.ninja
-.ninja_deps
-.ninja_log
 compile_commands.json
 
 # Compiler and dependency files

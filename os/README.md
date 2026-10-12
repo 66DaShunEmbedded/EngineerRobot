@@ -6,13 +6,13 @@ This directory contains the FreeRTOS integration, project-owned RTOS configurati
 
 | Path | Purpose |
 | --- | --- |
-| `CMakeLists.txt` | Builds the FreeRTOS port, OS integration, diagnostics, and optional SystemView sources. |
+| `../Makefile` | Builds the FreeRTOS port, OS integration, diagnostics, and optional SystemView sources. |
 | `FreeRTOSConfig.h` | Defines the FreeRTOS kernel features, task priorities, tick rate, static allocation, hooks, and interrupt priority limits, and `configASSERT`. |
 | `diagnostic_config.h` | Defines diagnostic hooks, the debug-break switch, and the SystemView switch. |
 | `os_port.h` | Maps the FreeRTOS port exception handlers to their CMSIS names. |
 | `os_entry.cpp` | Starts SystemView, calls the application entry point, starts the scheduler, and provides static memory for the idle and timer tasks. |
 | `diagnostic_hook.c` | Implements the stack-overflow, task-return, allocation-failure, and pure-virtual-call diagnostic handlers. |
-| `FreeRTOS-Kernel/` | Upstream FreeRTOS kernel Git submodule. Do not place project-specific code or configuration in this directory. |
+| `FreeRTOS-Kernel/` | Vendored upstream FreeRTOS kernel sources. Do not place project-specific code or configuration in this directory. |
 | `SystemView/` | SEGGER SystemView and RTT sources together with the FreeRTOS tracing integration. |
 
 ## SystemView

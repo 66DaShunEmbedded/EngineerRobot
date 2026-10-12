@@ -31,14 +31,6 @@ void BlinkTask(void *parameters)
  */
 void StartApplication()
 {
-    RM_DEBUG_BREAK();
+    xTaskCreateStatic(BlinkTask, "blink", configMINIMAL_STACK_SIZE, nullptr, 1U, blink_task_stack, &blink_task_tcb);
 
-    TaskHandle_t blink_task = xTaskCreateStatic(BlinkTask,
-                                                "blink",
-                                                configMINIMAL_STACK_SIZE,
-                                                nullptr,
-                                                tskIDLE_PRIORITY + 1U,
-                                                blink_task_stack,
-                                                &blink_task_tcb);
-    configASSERT(blink_task != nullptr);
 }
