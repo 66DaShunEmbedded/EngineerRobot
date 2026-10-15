@@ -63,7 +63,14 @@ public:
 
     bool isOnline(uint32_t now_ms) const;
 
+    bool hasFault() const;
+
     DMJ4310Feedback getFeedback() const;
+
+    DMJ4310Config getConfig() const
+    {
+        return config_;
+    }
 
 private:
     bool sendSpecialCommand(uint8_t command);

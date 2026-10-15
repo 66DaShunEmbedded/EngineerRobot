@@ -207,4 +207,14 @@ bool DMJ4310::sendMIT(float position_rad,
     return send_function_(frame);
 }
 
+bool DMJ4310::hasFault() const
+{
+    if (!feedback_.received)
+    {
+        return false;
+    }
+
+    return feedback_.status_code >= 0x08U;
+}
+
 }  // namespace Modules
