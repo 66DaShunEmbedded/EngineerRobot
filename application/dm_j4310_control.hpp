@@ -31,7 +31,8 @@ enum class DMJ4310StopReason
     MotorFault,
     SendFailed,
     InvalidCommand,
-    UnexpectedDisabled
+    UnexpectedDisabled,
+    FeedbackQueueOverflow
 };
 
 class DMJ4310Control
@@ -49,9 +50,17 @@ public:
 
     void update(uint32_t now_ms);
 
+    void reportFault(DMJ4310StopReason reason)
+    {
+        if (reason != DMJ4310StopReason::None)
+        {
+            trip(reason);
+        }
+    }
+
     DMJ4310State getState() const;
     DMJ4310StopReason getStopReason() const;
-
+    
 
 private:
     bool isCommandValid(const DMJ4310Command &command) const;
