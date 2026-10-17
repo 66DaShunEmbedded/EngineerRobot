@@ -49,6 +49,8 @@ void RequestJ4310Stop();
 
 bool PushJ4310FeedbackFromISR(const DMCanFrame &frame);
 
+void ReportJ4310CanFaultFromISR(DMJ4310StopReason reason);
+
 J4310Snapshot GetJ4310Snapshot();
 
 }  // namespace Modules

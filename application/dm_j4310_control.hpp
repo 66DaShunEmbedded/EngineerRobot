@@ -32,7 +32,9 @@ enum class DMJ4310StopReason
     SendFailed,
     InvalidCommand,
     UnexpectedDisabled,
-    FeedbackQueueOverflow
+    FeedbackQueueOverflow,
+    CanBusError,
+    CanRxOverflow
 };
 
 class DMJ4310Control

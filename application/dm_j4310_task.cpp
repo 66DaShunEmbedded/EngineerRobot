@@ -64,6 +64,9 @@ bool task_ready = false;
 bool stop_pending = false;
 bool feedback_overflow = false;
 
+DMJ4310StopReason pending_can_fault =
+    DMJ4310StopReason::None;
+
 J4310Snapshot published_snapshot{};
 
 void J4310Task(void *parameters)
@@ -106,13 +109,16 @@ void J4310Task(void *parameters)
 
         bool requested_stop;
         bool overflow;
+        DMJ4310StopReason can_fault;
 
         taskENTER_CRITICAL();
         requested_stop = stop_pending;
         overflow = feedback_overflow;
+        can_fault = pending_can_fault;
 
         stop_pending = false;
         feedback_overflow = false;
+        pending_can_fault = DMJ4310StopReason::None;
         taskEXIT_CRITICAL();
 
         if (requested_stop)
@@ -129,7 +135,15 @@ void J4310Task(void *parameters)
             xQueueReset(request_queue);
         }
 
-        if (!requested_stop && !overflow)
+        if (can_fault != DMJ4310StopReason::None)
+        {
+            task_control->reportFault(can_fault);
+            xQueueReset(request_queue);
+        }
+
+        if (!requested_stop &&
+            !overflow &&
+            can_fault == DMJ4310StopReason::None)
         {
             ControlRequest request{};
 
@@ -228,7 +242,10 @@ bool RequestJ4310Start(const DMJ4310Command &command)
 
     taskENTER_CRITICAL();
 
-    if (task_ready && !stop_pending && !feedback_overflow)
+    if (task_ready &&
+    !stop_pending &&
+    !feedback_overflow &&
+    pending_can_fault == DMJ4310StopReason::None)
     {
         result = xQueueSend(request_queue, &request, 0);
     }
@@ -248,7 +265,10 @@ bool RequestJ4310Command(const DMJ4310Command &command)
 
     taskENTER_CRITICAL();
 
-    if (task_ready && !stop_pending && !feedback_overflow)
+    if (task_ready &&
+    !stop_pending &&
+    !feedback_overflow &&
+    pending_can_fault == DMJ4310StopReason::None)
     {
         result = xQueueSend(request_queue, &request, 0);
     }
@@ -391,6 +411,7 @@ bool StartJ4310Task(
     feedback_can_id = config.motor.feedback_id;
     stop_pending = false;
     feedback_overflow = false;
+    pending_can_fault = DMJ4310StopReason::None;
     published_snapshot = J4310Snapshot{};
 
     task_handle = xTaskCreateStatic(
@@ -407,6 +428,26 @@ bool StartJ4310Task(
     taskEXIT_CRITICAL();
 
     return task_handle != nullptr;
+}
+
+void ReportJ4310CanFaultFromISR(DMJ4310StopReason reason)
+{
+    if (reason != DMJ4310StopReason::CanBusError &&
+        reason != DMJ4310StopReason::CanRxOverflow)
+    {
+        return;
+    }
+
+    const UBaseType_t saved_mask =
+        taskENTER_CRITICAL_FROM_ISR();
+
+    if (task_ready &&
+        pending_can_fault == DMJ4310StopReason::None)
+    {
+        pending_can_fault = reason;
+    }
+
+    taskEXIT_CRITICAL_FROM_ISR(saved_mask);
 }
 
 }  // namespace Modules
