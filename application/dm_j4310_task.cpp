@@ -5,6 +5,7 @@
 #include "queue.h"
 #include "task.h"
 #include <cmath>
+#include "dm_j4310_debug.hpp"
 
 namespace Modules
 {
@@ -187,6 +188,8 @@ void J4310Task(void *parameters)
 
         const uint32_t now_ms = HAL_GetTick();
 
+        HandleJ4310Debug(*task_control, now_ms);
+
         task_control->update(now_ms);
 
         J4310Snapshot snapshot{};
@@ -196,6 +199,7 @@ void J4310Task(void *parameters)
         snapshot.online = task_motor->isOnline(now_ms);
         snapshot.last_request_result = last_request_result;
         snapshot.processed_request_count = processed_request_count;
+        PublishJ4310Debug(snapshot);
 
         taskENTER_CRITICAL();
         published_snapshot = snapshot;
