@@ -105,8 +105,6 @@ int main(void)
   MX_TIM2_Init();
   MX_TIM3_Init();
   /* USER CODE BEGIN 2 */
-  extern void StartRtos(void);
-  StartRtos();
 
   /* USER CODE END 2 */
 
@@ -200,9 +198,6 @@ void assert_failed(uint8_t *file, uint32_t line)
   /* USER CODE BEGIN 6 */
   /* User can add his own implementation to report the file name and line number,
      ex: printf("Wrong parameters value: file %s on line %d\r\n", file, line) */
-
-  __asm volatile("bkpt");
-
   /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */

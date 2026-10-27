@@ -37,7 +37,8 @@ enable_language(C CXX ASM)
 include(CompileOptions.cmake)
 
 # Create an executable object type
-add_executable(${CMAKE_PROJECT_NAME})
+add_executable(${CMAKE_PROJECT_NAME}
+    Modules/pid.cpp)
 
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)

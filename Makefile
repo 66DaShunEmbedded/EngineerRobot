@@ -87,7 +87,7 @@ os/FreeRTOS-Kernel/timers.c \
 os/FreeRTOS-Kernel/portable/GCC/ARM_CM3/port.c
 
 # C++ sources (direct children of os/ and application/)
-CXX_SOURCES = $(wildcard os/*.cpp application/*.cpp)
+CXX_SOURCES = $(wildcard os/*.cpp application/*.cpp Modules/*.cpp)
 
 # ASM sources
 ASM_SOURCES =  \
