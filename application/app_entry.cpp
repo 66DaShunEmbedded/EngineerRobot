@@ -3,27 +3,18 @@
  */
 
 #include "FreeRTOS.h"
+#include "global_event.hpp"
 #include "main.h"
 #include "task.h"
 
 namespace
 {
-StackType_t blink_task_stack[configMINIMAL_STACK_SIZE];
-StaticTask_t blink_task_tcb;
 
-void BlinkTask(void *parameters)
-{
-    static_cast<void>(parameters);
+StackType_t init_task_stack[configMINIMAL_STACK_SIZE];
+StaticTask_t init_task_tcb;
 
-    HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_RESET);
-
-    while (true)
-    {
-        HAL_GPIO_TogglePin(LED1_GPIO_Port, LED1_Pin);
-        vTaskDelay(pdMS_TO_TICKS(500));
-    }
-}
-
+StackType_t testm3508_task_stack[configMINIMAL_STACK_SIZE];
+StaticTask_t testm3508_task_tcb;
 }  // namespace
 
 /**
@@ -31,6 +22,9 @@ void BlinkTask(void *parameters)
  */
 void StartApplication()
 {
-    xTaskCreateStatic(BlinkTask, "blink", configMINIMAL_STACK_SIZE, nullptr, 1U, blink_task_stack, &blink_task_tcb);
-
+    xTaskCreateStatic(InitTask, "init", configMINIMAL_STACK_SIZE, nullptr, 1U, init_task_stack, &init_task_tcb);
+    xTaskCreateStatic(
+        testM3508Task, "testM3508", configMINIMAL_STACK_SIZE, nullptr, 1U, testm3508_task_stack, &testm3508_task_tcb);
 }
+
+extern "C" void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan);
