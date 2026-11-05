@@ -45,11 +45,11 @@ enum STATE
 class IBUSDecoder
 {
    private:
-    STATE current_state = INIT;
     Modules::Clock clock;
     void decodeByte(uint8_t byte);
 
    public:
+    STATE current_state = INIT;
     uint16_t channels[IBUS_CHANNELS];
 
     IBUSDecoder(UART_HandleTypeDef *servo_uart) : servo(servo_uart) {};

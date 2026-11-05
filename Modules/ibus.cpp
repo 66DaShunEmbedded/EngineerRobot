@@ -11,7 +11,6 @@ namespace Modules
 enum STATE IBUSDecoder::updateConnectStatus()
 {
     current_state = (clock.timeIt() < 200 && channels[0] != 931) ? OK : DISCONNECTED;
-
     return current_state;
 }
 
