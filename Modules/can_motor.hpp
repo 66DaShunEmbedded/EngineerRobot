@@ -1,14 +1,13 @@
 #pragma once
+#include "can.h"
+#include "clock.hpp"
 
-#include "Clock.hpp"
-#include "PID.hpp"
-
-#define REDUCTION_RATIO (3591.0f / 187.0f)
-
-namespace Modules
+#ifndef MODULES_CAN_MOTOR_HPP
+#define MODULES_CAN_MOTOR_HPP
+namespace CanMotor
 {
-
 class Motor;
+class CAN;
 
 class CAN
 {
@@ -46,12 +45,11 @@ class Motor
    protected:
     CAN &can_;
     uint8_t motorId_;
-    Clock clock_;
-    bool isConnected_ = false;
+    Modules::Clock clock_;
+    bool isConnected_                      = false;
+    virtual uint16_t feedbackCanId() const = 0;
 
    public:
-    uint16_t feedbackCanId = 0;
-
     struct Feedback
     {
         uint16_t id_         = 0;
@@ -66,48 +64,9 @@ class Motor
 
     bool receiveFrame(const CAN_RxHeaderTypeDef &header, const uint8_t data[8]);
     bool updateConnectStatus();
+    virtual void update() = 0;
 };
 
-class M3508 : public Motor
-{
-   private:
-    HAL_StatusTypeDef send(int16_t output);
-    void update();
-    PID pidPos_;
-    PID pidVel_;
+}  // namespace CanMotor
 
-   public:
-    float rpm_       = 0.0f;
-    float acc_posit_ = 0.0f;
-    float posit_     = 0.0f;
-
-    M3508(CAN &can, uint8_t motorId)
-        : Motor(can, motorId), pidPos_(0.0, 1.0, 0.0, 0.0, 1), pidVel_(0.0, 1.0, 0.0, 0.0, 1)
-    {
-        feedbackCanId = motorId_ <= 4 ? 0x200 : 0x1FF;
-    }
-
-    void toAngle(float angle);
-};
-
-class GM6020 : public Motor
-{
-   private:
-    // uint16_t feedbackCanId() const override;
-
-   public:
-    float angleDeg    = 0.0f;
-    float angleDegAcc = 0.0f;
-    float acc_posit_  = 0.0f;
-    float posit_      = 0.0f;
-
-    GM6020(CAN &can, uint8_t motorId) : Motor(can, motorId) { feedbackCanId = 0x204 + motorId_; }
-
-    HAL_StatusTypeDef sendVoltage(int16_t output);
-    HAL_StatusTypeDef sendCurrent(int16_t output);
-    void update();
-};
-
-void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan);
-
-}  // namespace Modules
+#endif  // MODULES_CAN_MOTOR_HPP
