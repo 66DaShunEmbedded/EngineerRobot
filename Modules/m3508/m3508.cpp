@@ -13,6 +13,18 @@ uint16_t M3508::feedbackCanId() const { return 0x200 + motorId_; }
 void M3508::setTargetRpm(float rpm) { pid_.setTarget(fmaxf(-kMaxRpm, fminf(rpm, kMaxRpm))); }
 void M3508::setForce(float force) { output = (int16_t)(force / kCurrentToForce / 20.0 * 15000); }
 
+void M3508::send()
+{
+    uint8_t data[8] = {0};
+
+    uint16_t frameId = motorId_ > 4 ? 0x1FF : 0x200;
+    uint8_t index    = (motorId_ - 1) % 4 * 2;
+
+    data[index]     = (uint8_t)(output >> 8);
+    data[index + 1] = (uint8_t)output;
+    can_.addTxFrame(frameId, (uint8_t *)data, 8);
+}
+
 void M3508::update()
 {
     updateConnectStatus();

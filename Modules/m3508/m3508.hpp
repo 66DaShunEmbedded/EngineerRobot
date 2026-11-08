@@ -14,10 +14,10 @@ namespace Hardware
 class M3508 : public Hardware::Motor
 {
    private:
-    HAL_StatusTypeDef send(int16_t output);
     Control::Pid pid_{4.8, 2, 0, 10000, 10000, 0.001};
 
    public:
+    void send();
     uint16_t feedbackCanId() const override;
     float rpm_       = 0.0f;
     float acc_posit_ = 0.0f;

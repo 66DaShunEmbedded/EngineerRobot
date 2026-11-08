@@ -7,6 +7,18 @@ namespace Hardware
 
 uint16_t GM6020::feedbackCanId() const { return 0x204 + motorId_; }
 
+void GM6020::sendCurrent()
+{
+    uint8_t data[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+
+    uint16_t frameId = motorId_ > 4 ? 0x2FE : 0x1FE;
+    uint8_t index    = (motorId_ - 1) % 4 * 2;
+
+    data[index]     = (uint8_t)(output >> 8);
+    data[index + 1] = (uint8_t)output;
+    can_.addTxFrame(frameId, (uint8_t *)data, 8);
+}
+
 void GM6020::update()
 {
     updateConnectStatus();

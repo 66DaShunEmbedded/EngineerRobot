@@ -7,6 +7,7 @@
 #include "robot_arm.hpp"
 #include "task.h"
 #include "usart.h"
+#define clamp(x, min, max) ((x) < (min) ? (min) : ((x) > (max) ? (max) : (x)))
 
 namespace MainTask
 {
@@ -69,20 +70,34 @@ void armTask(void *parameter)
 {
     (void)parameter;
 
+    devices.arm_pitch.enable();
+
     while (1)
     {
+        arm.update();
         if (!inited)
         {
             vTaskDelay(pdMS_TO_TICKS(5));
             continue;
         }
 
-        if (devices.arm_pitch.dmFeedback.state != 1)
+        if (devices.arm_pitch.dmFeedback.state != 1 && devices.arm_pitch.isConnected())
+        {
+            devices.arm_pitch.clearFault();
             devices.arm_pitch.enable();
-        arm.update();
+        }
+        else if (!devices.arm_pitch.isConnected())
+        {
+            devices.arm_pitch.disable();
+        }
 
         if (enabled && released && devices.ibus.current_state == Hardware::OK)
         {
+            static uint16_t last_channel_4 = devices.ibus.channels[4];
+            float roll_delta               = clamp((last_channel_4 - devices.ibus.channels[4]), -50, 50) * 0.01f;
+            float roll                     = arm.roll + roll_delta;
+            arm.setRoll(roll);
+            last_channel_4 = devices.ibus.channels[4];
             if (devices.ibus.channels[8] > 1975)
                 arm.setAttitudes(2);
             else if (devices.ibus.channels[8] < 1025)
@@ -96,6 +111,16 @@ void armTask(void *parameter)
                 arm.releases();
             else
                 arm.catches();
+            if (devices.ibus.channels[6] > 1975)
+            {
+                float pitch_delta = (devices.ibus.channels[1] - 1500) / 500.0 * 0.02f;
+                float pitch       = arm.pitch - pitch_delta;
+                arm.setPitch(pitch);
+            }
+            if (devices.ibus.channels[7] < 1025)
+            {
+                arm.setRoll(0.0);
+            }
         }
         vTaskDelay(pdMS_TO_TICKS(5));
     }
