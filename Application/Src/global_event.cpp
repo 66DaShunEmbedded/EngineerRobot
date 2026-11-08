@@ -1,0 +1,157 @@
+#include "global_event.hpp"
+
+#include "FreeRTOS.h"
+#include "chassis_task.hpp"
+#include "main.h"
+#include "math.h"
+#include "robot_arm.hpp"
+#include "task.h"
+#include "usart.h"
+
+namespace MainTask
+{
+
+#define unclamp(x, value) ((-value) < x && x < value ? 0 : x)
+Control::ChassisController chassis({0.075, 0.205, 0.15, {false, false, false, false}}, &devices.canbus);
+RobotArmController arm(devices.arm_hand, devices.arm_roll, devices.arm_pitch, &devices.canbus);
+bool inited = false;
+
+void RxCompleteCallback(UART_HandleTypeDef *huart, uint16_t Size)
+{
+    if (huart == &huart3)
+    {
+        devices.ibus.DecodeDMA(Size);
+    }
+}
+
+bool enabled               = false;
+bool released              = true;
+uint8_t arm_attitude_index = 0;
+
+void remoterToMotorTask(void *parameter)
+{
+    (void)parameter;
+
+    auto last = xTaskGetTickCount();
+
+    chassis.setWheelMotors(&devices.wheel_1, &devices.wheel_2, &devices.wheel_3, &devices.wheel_4);
+
+    while (1)
+    {
+        if (!inited)
+        {
+            vTaskDelayUntil(&last, pdMS_TO_TICKS(1));
+            continue;
+        }
+        chassis.Update();
+
+        double vx, vy, wz;
+
+        if (enabled && released && devices.ibus.current_state == Hardware::OK)
+        {
+            vx = (float)(unclamp(devices.ibus.channels[2] - 1500, 10)) / 500.0;
+            vy = -(float)(unclamp(devices.ibus.channels[0] - 1500, 10)) / 500.0;
+            wz = -(float)(unclamp(devices.ibus.channels[3] - 1500, 10)) / 500.0;
+        }
+        else
+        {
+            vx = 0.0;
+            vy = 0.0;
+            wz = 0.0;
+        }
+
+        chassis.setTargetVelocity(vx, vy, wz);
+        vTaskDelayUntil(&last, pdMS_TO_TICKS(1));
+    }
+}
+
+void armTask(void *parameter)
+{
+    (void)parameter;
+
+    while (1)
+    {
+        if (!inited)
+        {
+            vTaskDelay(pdMS_TO_TICKS(5));
+            continue;
+        }
+
+        if (devices.arm_pitch.dmFeedback.state != 1)
+            devices.arm_pitch.enable();
+        arm.update();
+
+        if (enabled && released && devices.ibus.current_state == Hardware::OK)
+        {
+            if (devices.ibus.channels[8] > 1975)
+                arm.setAttitudes(2);
+            else if (devices.ibus.channels[8] < 1025)
+            {
+                arm.setAttitudes(0);
+            }
+            else
+                arm.setAttitudes(1);
+
+            if (devices.ibus.channels[9] > 1975)
+                arm.releases();
+            else
+                arm.catches();
+        }
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+}
+
+void remoterTask(void *parameter)
+{
+    HAL_UART_RegisterRxEventCallback(&huart3, RxCompleteCallback);
+    devices.ibus.Init();
+
+    while (1)
+    {
+        devices.ibus.update();
+        if (devices.ibus.channels[0] < 1010 && devices.ibus.channels[1] < 1010 && devices.ibus.channels[2] < 1010 &&
+            devices.ibus.channels[3] > 1975)
+        {
+            if (released)
+            {
+                enabled  = !enabled;
+                released = false;
+            }
+        }
+        else if (fabsf(devices.ibus.channels[0] - 1500) < 10 && fabsf(devices.ibus.channels[1] - 1500) < 10 &&
+                 fabsf(devices.ibus.channels[2] - 1500) < 10 && fabsf(devices.ibus.channels[3] - 1500) < 10)
+        {
+            released = true;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+TaskHandle_t canBusTaskHandle = nullptr;
+
+void canBusTask(void *parameter)
+{
+    devices.canbus.addMotor(devices.wheel_1);
+    devices.canbus.addMotor(devices.wheel_2);
+    devices.canbus.addMotor(devices.wheel_3);
+    devices.canbus.addMotor(devices.wheel_4);
+    devices.canbus.addMotor(devices.arm_hand);
+    devices.canbus.addMotor(devices.arm_roll);
+    devices.canbus.addMotor(devices.arm_pitch);
+    devices.canbus.init();
+
+    devices.arm_pitch.clearFault();
+    devices.arm_pitch.disable();
+    inited = true;
+
+    while (1)
+    {
+        devices.canbus.update();
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+}
+
+extern "C" void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan) { devices.canbus.handleRxInterrupt(hcan); }
+
+}  // namespace MainTask

@@ -37,8 +37,7 @@ enable_language(C CXX ASM)
 include(CompileOptions.cmake)
 
 # Create an executable object type
-add_executable(${CMAKE_PROJECT_NAME}
-    Modules/pid.cpp)
+add_executable(${CMAKE_PROJECT_NAME})
 
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
@@ -50,13 +49,17 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 )
 
 # Add sources to executable
-target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-    application/app_entry.cpp
+file(GLOB_RECURSE PROJECT_CPP_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/Application/Src/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Modules/*.cpp"
 )
+
+target_sources(${CMAKE_PROJECT_NAME} PRIVATE ${PROJECT_CPP_SOURCES})
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user defined include paths
+    Modules
+    Application/Inc
 )
 
 # Add project symbols (macros)
