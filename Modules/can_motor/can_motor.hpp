@@ -13,7 +13,7 @@ class CAN
 {
    private:
     static constexpr uint8_t MaxMotors   = 10;
-    static constexpr uint8_t MaxTxFrames = 15;
+    static constexpr uint8_t MaxTxFrames = 25;
 
     struct TxFrame
     {
@@ -74,7 +74,8 @@ class Motor
     virtual ~Motor() = default;
 
     virtual bool receiveFrame(const CAN_RxHeaderTypeDef &header, const uint8_t data[8]);
-    bool updateConnectStatus();
+    void updateConnectStatus();
+    bool isConnected() const { return isConnected_; }
     virtual void update() = 0;
 };
 

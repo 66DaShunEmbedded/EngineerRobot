@@ -1,7 +1,7 @@
 
 #include "can_motor.hpp"
 
-#include <cstring>  // 用于 memcpy
+#include <string.h>  // 用于 memcpy
 
 #include "FreeRTOS.h"
 #include "task.h"
@@ -164,10 +164,6 @@ void Motor::markFrameReceived()
     receivedFeedback_ = true;
 }
 
-bool Motor::updateConnectStatus()
-{
-    isConnected_ = receivedFeedback_ && clock_.timeIt() < 200;
-    return isConnected_;
-}
+void Motor::updateConnectStatus() { isConnected_ = receivedFeedback_ && clock_.timeIt() < 200; }
 
 }  // namespace Hardware

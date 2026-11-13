@@ -28,6 +28,13 @@ void putFloat(uint8_t *data, float value)
 namespace Hardware
 {
 
+void DMJ4310::update()
+{
+    updateConnectStatus();
+    if (!isConnected())
+        disable();
+}
+
 bool DMJ4310::receiveFrame(const CAN_RxHeaderTypeDef &header, const uint8_t data[8])
 {
     if (header.IDE != CAN_ID_STD || header.RTR != CAN_RTR_DATA || header.DLC != 8 || header.StdId != masterId_ ||

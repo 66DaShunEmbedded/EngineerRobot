@@ -4,10 +4,12 @@
 
 namespace Hardware
 {
+
 class GM6020 : public Hardware::Motor
 {
    private:
    public:
+    void sendCurrent();
     uint16_t feedbackCanId() const override;
     int16_t output    = 0;
     float angleDeg    = 0.0f;
@@ -15,8 +17,8 @@ class GM6020 : public Hardware::Motor
     float acc_posit_  = 0.0f;
     float posit_      = 0.0f;
 
-    Control::Pid pidPos{500, 50, 2, 2000, 2000, 5e-3};
-    Control::Pid pidSpeed{14, 0, 0, 4000, 200, 5e-3};
+    Control::Pid pidPos{0, 0, 0, 4000, 2000, 5e-3};
+    Control::Pid pidSpeed{14, 0, 0, 8000, 200, 5e-3};
 
     GM6020(Hardware::CAN &can, uint8_t motorId) : Motor(can, motorId) {}
 

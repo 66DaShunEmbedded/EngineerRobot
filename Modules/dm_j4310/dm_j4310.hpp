@@ -38,7 +38,7 @@ class DMJ4310 : public Hardware::Motor
 
     uint16_t feedbackCanId() const override { return masterId_; }
     bool receiveFrame(const CAN_RxHeaderTypeDef &header, const uint8_t data[8]) override;
-    void update() override { updateConnectStatus(); }
+    void update() override;
 
     HAL_StatusTypeDef enable();
     HAL_StatusTypeDef disable();

@@ -1,9 +1,9 @@
 #pragma once
 
-#ifndef MODULES_PID_HPP
-#define MODULES_PID_HPP
 namespace Control
 {
+
+float clamp(float value, float limit);
 
 class Pid
 {
@@ -37,13 +37,14 @@ class Pid
         : config{kp, ki, kd, output_limit, integral_limit, dt}
     {
     }  // constructor
-    float update(float measurement);                          // calculate
-    void Reset();                                             // 清积分，算微分用的东西
-    void setTarget(float target) { state.target = target; };  // 设置目标值
-
-   private:
-    float Clamp(float value, float limit);
+    float update(float measurement);
+    void reset();
+    void setTarget(float target) { state.target = target; };
+    void updatePidConfig(float kp, float ki, float kd)
+    {
+        config.kp = kp;
+        config.ki = ki;
+        config.kd = kd;
+    };
 };
 }  // namespace Control
-
-#endif  // MODULES_PID_HPP
