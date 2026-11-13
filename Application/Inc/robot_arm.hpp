@@ -9,7 +9,7 @@ class RobotArmController
                                 Hardware::GM6020 &arm_roll,
                                 Hardware::DMJ4310 &arm_pitch,
                                 Hardware::CAN *can_)
-        : canbus(can_), arm_hand(arm_hand), arm_roll(arm_roll), arm_pitch(arm_pitch), roll(0), pitch(0), catching(false)
+        : catching(false), canbus(can_), arm_hand(arm_hand), arm_roll(arm_roll), arm_pitch(arm_pitch)
     {
     }
     void update();
@@ -24,16 +24,20 @@ class RobotArmController
     float roll_bias = 2.03f;
 
     float roll;
-    float pitch = 0.8f;
+    float pitch = 0.5f;
+    float dm_kp = 5.0f;
+    float dm_kd = 0.7f;
     bool catching;
 
    private:
     bool enabled = false;
     Hardware::CAN *canbus;
+    uint32_t cnt        = 0;
     float hand_max_pos  = 0.0f;
     float hand_min_pos  = 0.0f;
     bool hand_upbound   = false;
     bool hand_downbound = false;
+    uint32_t threshold  = false;
 
     Hardware::M3508 &arm_hand;
     Hardware::GM6020 &arm_roll;

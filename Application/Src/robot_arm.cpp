@@ -3,10 +3,11 @@
 #include "m3508/m3508.hpp"
 #include "math.h"
 
-constexpr float kp = 7.0f;
-constexpr float kd = 0.7f;
-
-float attitudes[3][3] = {{-0.70f, 0.0f, 0.0f}, {-1.8f, 0.0f, 0.0f}, {-0.3f, -1.57f, 0.0f}};
+const float attitudes[5][4] = {{-0.70f, 0.0f, 3.0f, 0.7f},
+                               {-2.0f, 0.0f, 3.0f, 0.7f},
+                               {-0.37f, -1.57f, 3.0f, 0.7f},
+                               {2.4f, -3.14f, 0.8f, 1.2f},
+                               {1.4f, -3.14f, 7.0f, 2.0f}};
 
 bool RobotArmController::handResetZero()
 {
@@ -73,49 +74,57 @@ void RobotArmController::update()
 
     if (1)
     {
-        static float previous_position = arm_hand.acc_posit_;
-        static uint16_t still_count    = 0;
         if (catching)
         {
             arm_hand.setForce(2.8);
-
-            // const float current_position = arm_hand.acc_posit_;
-            // if (fabsf(current_position - previous_position) < 0.6f)
-            // {
-            //     if (++still_count >= 50)
-            //     {
-            //         arm_hand.setForce(0.2);
-            //         hand_max_pos = current_position;
-            //     }
-            // }
-            // else
-            // {
-            //     still_count       = 0;
-            //     previous_position = current_position;
-            // }
         }
         else
         {
             arm_hand.setForce(-0.4);
-            still_count = 0;
         }
         arm_hand.send();
 
-        arm_roll.setTargetPos(roll + roll_bias);
-        arm_roll.sendCurrent();
+        cnt++;
+        if (catching)
+            arm_roll.pidPos.updatePidConfig(3000, 0, 150);
+        else
+            arm_roll.pidPos.updatePidConfig(500, 0, 50);
+        if (cnt < threshold)
+        {
+            arm_pitch.sendMit(pitch / 2.0f, 0.3f, dm_kp, dm_kd, 2.0f);
+            arm_roll.sendCurrent();
+            cnt       = 0;
+            threshold = 0;
+        }
+        else
+        {
+            arm_roll.setTargetPos(roll + roll_bias);
+            arm_roll.sendCurrent();
 
-        arm_pitch.sendMit(pitch, 0.3f, kp, kd, 2.0f);
+            if (cnt >= threshold * 3)
+            {
+                arm_pitch.sendMit(pitch, 0.3f, dm_kp, dm_kd, 2.0f);
+            }
+        }
     }
 }
 
 bool RobotArmController::setAttitudes(uint8_t index)
 {
-    if (index < 3)
+    if (index < 5)
     {
         if (current_attitude_index == index)
             return false;
-        pitch                  = attitudes[index][0];
-        roll                   = attitudes[index][1];
+        pitch = attitudes[index][0];
+        cnt   = 0;
+
+        if (roll != attitudes[index][1])
+        {
+            roll      = attitudes[index][1];
+            threshold = 50;
+        }
+        // dm_kp                  = attitudes[index][2];
+        // dm_kd                  = attitudes[index][3];
         current_attitude_index = index;
         return true;
     }

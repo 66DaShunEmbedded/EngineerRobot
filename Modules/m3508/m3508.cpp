@@ -31,7 +31,7 @@ void M3508::update()
 
     if (!isConnected_)
     {
-        pid_.Reset();
+        pid_.reset();
         return;
     }
 

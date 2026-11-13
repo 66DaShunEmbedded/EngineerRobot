@@ -99,7 +99,14 @@ void armTask(void *parameter)
             arm.setRoll(roll);
             last_channel_4 = devices.ibus.channels[4];
             if (devices.ibus.channels[8] > 1975)
-                arm.setAttitudes(2);
+            {
+                if (devices.ibus.channels[6] > 1975)
+                    arm.setAttitudes(2);
+                else if (devices.ibus.channels[7] > 1975)
+                    arm.setAttitudes(3);
+                else
+                    arm.setAttitudes(4);
+            }
             else if (devices.ibus.channels[8] < 1025)
             {
                 arm.setAttitudes(0);
@@ -111,16 +118,16 @@ void armTask(void *parameter)
                 arm.releases();
             else
                 arm.catches();
-            if (devices.ibus.channels[6] > 1975)
-            {
-                float pitch_delta = (devices.ibus.channels[1] - 1500) / 500.0 * 0.02f;
-                float pitch       = arm.pitch - pitch_delta;
-                arm.setPitch(pitch);
-            }
-            if (devices.ibus.channels[7] < 1025)
-            {
-                arm.setRoll(0.0);
-            }
+            // if (devices.ibus.channels[6] > 1975)
+            // {
+            //     float pitch_delta = (devices.ibus.channels[1] - 1500) / 500.0 * 0.02f;
+            //     float pitch       = arm.pitch - pitch_delta;
+            //     arm.setPitch(pitch);
+            // }
+            // if (devices.ibus.channels[7] < 1025)
+            // {
+            //     arm.setRoll(0.0);
+            // }
         }
         vTaskDelay(pdMS_TO_TICKS(5));
     }

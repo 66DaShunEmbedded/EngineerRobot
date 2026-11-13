@@ -24,8 +24,8 @@ void GM6020::update()
     updateConnectStatus();
     if (!isConnected_)
     {
-        pidPos.Reset();
-        pidSpeed.Reset();
+        pidPos.reset();
+        pidSpeed.reset();
         return;
     }
     static int16_t count      = 0;

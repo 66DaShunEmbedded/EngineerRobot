@@ -3,6 +3,8 @@
 namespace Control
 {
 
+float clamp(float value, float limit) { return value > limit ? limit : (value < -limit ? -limit : value); }
+
 float Pid::update(float measurement)
 {
     if (config.dt <= 0.0f)
@@ -17,26 +19,16 @@ float Pid::update(float measurement)
     state.p_output = config.kp * state.error;
     state.d_output = config.kd * (state.last_measurement - measurement) / config.dt;
     state.integral += config.ki * state.error * config.dt;
-    state.integral = Clamp(state.integral, config.integral_limit);  // 夹积分
+    state.integral = clamp(state.integral, config.integral_limit);
 
     state.last_measurement = state.measurement;
 
     state.i_output = state.integral;
     state.output   = state.p_output + state.d_output + state.i_output;
-    state.output   = Clamp(state.output, config.output_limit);  // 夹输出
+    state.output   = clamp(state.output, config.output_limit);
     return state.output;
 }
 
-void Pid::Reset() { state = State{}; }
-
-float Pid::Clamp(float value, float limit)
-{
-    if (value >= limit)
-        return limit;
-    else if (value <= -limit)
-        return -limit;
-    else
-        return value;
-}
+void Pid::reset() { state = State{}; }
 
 }  // namespace Control

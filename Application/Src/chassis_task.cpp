@@ -52,13 +52,6 @@ void ChassisController::ramp2d(float vx, float vy)
         return;
     }
 
-    float dot_va = dvx * curr_ax + dvy * curr_ay;
-    if (dot_va < 0.0f)
-    {
-        curr_ax *= 0.2f;
-        curr_ay *= 0.2f;
-    }
-
     float a_stop_envelope = sqrtf(2.0f * max_jerk * dv_norm);
     float a_des_mag       = (a_stop_envelope < max_accel) ? a_stop_envelope : max_accel;
 
