@@ -86,7 +86,7 @@ void RobotArmController::update()
 
         cnt++;
         if (catching)
-            arm_roll.pidPos.updatePidConfig(3000, 0, 150);
+            arm_roll.pidPos.updatePidConfig(2300, 0, 120);
         else
             arm_roll.pidPos.updatePidConfig(500, 0, 50);
         if (cnt < threshold)
@@ -98,8 +98,8 @@ void RobotArmController::update()
         {
             if (catching)
             {
-                float force = -0.4 * 9.8 * sinf(arm_roll.acc_posit_ - roll_bias) *
-                              sinf(arm_pitch.feedback_.angle_ - 0.8) / 1.2 * 0.13 * 16384;
+                float force = -(0.503 * 0.10 - 0.365 * 0.05) * 9.8 * sinf(arm_roll.acc_posit_ - roll_bias) *
+                              sinf(arm_pitch.dmFeedback.position - 1.2) / 1.2 * 16384;
                 arm_roll.setTf(force);
             }
             else
