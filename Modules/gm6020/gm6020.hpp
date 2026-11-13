@@ -16,6 +16,7 @@ class GM6020 : public Hardware::Motor
     float angleDegAcc = 0.0f;
     float acc_posit_  = 0.0f;
     float posit_      = 0.0f;
+    float tff         = 0.0f;
 
     Control::Pid pidPos{0, 0, 0, 4000, 2000, 5e-3};
     Control::Pid pidSpeed{14, 0, 0, 8000, 200, 5e-3};
@@ -23,6 +24,7 @@ class GM6020 : public Hardware::Motor
     GM6020(Hardware::CAN &can, uint8_t motorId) : Motor(can, motorId) {}
 
     void update() override;
+    void setTf(float tff_) { tff = tff_; }
     void setTargetPos(float target) { pidPos.setTarget(target); }
 };
 }  // namespace Hardware

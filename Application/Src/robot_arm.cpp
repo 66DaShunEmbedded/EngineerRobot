@@ -93,11 +93,19 @@ void RobotArmController::update()
         {
             arm_pitch.sendMit(pitch / 2.0f, 0.3f, dm_kp, dm_kd, 2.0f);
             arm_roll.sendCurrent();
-            cnt       = 0;
-            threshold = 0;
         }
         else
         {
+            if (catching)
+            {
+                float force = -0.4 * 9.8 * sinf(arm_roll.acc_posit_ - roll_bias) *
+                              sinf(arm_pitch.feedback_.angle_ - 0.8) / 1.2 * 0.13 * 16384;
+                arm_roll.setTf(force);
+            }
+            else
+            {
+                arm_roll.setTf(0.0);
+            }
             arm_roll.setTargetPos(roll + roll_bias);
             arm_roll.sendCurrent();
 
@@ -122,6 +130,10 @@ bool RobotArmController::setAttitudes(uint8_t index)
         {
             roll      = attitudes[index][1];
             threshold = 50;
+        }
+        else
+        {
+            threshold = 0;
         }
         // dm_kp                  = attitudes[index][2];
         // dm_kd                  = attitudes[index][3];

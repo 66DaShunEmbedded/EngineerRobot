@@ -55,6 +55,6 @@ void GM6020::update()
     float target_output = pidPos.update(acc_posit_);
     pidSpeed.setTarget(target_output);
     float speed_output = pidSpeed.update(feedback_.speed_);
-    output             = (int16_t)speed_output;
+    output             = (int16_t)(speed_output + tff);
 }
 }  // namespace Hardware
