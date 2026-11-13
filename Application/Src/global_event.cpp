@@ -114,10 +114,21 @@ void armTask(void *parameter)
             else
                 arm.setAttitudes(1);
 
-            if (devices.ibus.channels[9] > 1975)
+            if (devices.ibus.channels[9] > 1800)
                 arm.releases();
             else
                 arm.catches();
+            if (std::abs(devices.ibus.channels[0] - 1500) < 20)
+            {
+                if (devices.ibus.channels[1] > 1900)
+                {
+                    arm.setPitch(arm.pitch + 0.01f);
+                }
+                else if (devices.ibus.channels[1] < 1100)
+                {
+                    arm.setPitch(arm.pitch - 0.01f);
+                }
+            }
             // if (devices.ibus.channels[6] > 1975)
             // {
             //     float pitch_delta = (devices.ibus.channels[1] - 1500) / 500.0 * 0.02f;
