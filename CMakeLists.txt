@@ -60,11 +60,18 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE ${PROJECT_CPP_SOURCES})
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     Modules
     Application/Inc
+    Modules/arduino_compat
+    Modules/ws2812_gfx
+    ExLib/Adafruit-GFX-Library-1.13.0
 )
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined symbols
+    # WS2812 DMA IRQs are forwarded from stm32f1xx_it.c (shared with CubeMX handlers)
+    WS2812_OWN_DMA1_CH5_IRQ=0
+    WS2812_OWN_DMA1_CH7_IRQ=0
+    ARDUINO=100  # Arduino >= 1.0 API for Adafruit GFX (shim in Modules/arduino_compat)
 )
 
 # Remove wrong libob.a library dependency when using cpp files

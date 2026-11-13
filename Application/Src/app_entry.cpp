@@ -5,6 +5,7 @@
 #include "FreeRTOS.h"
 #include "global_event.hpp"
 #include "main.h"
+#include "showoff.hpp"
 #include "task.h"
 
 namespace
@@ -21,6 +22,9 @@ StaticTask_t remoter_to_motor_task_tcb;
 
 StackType_t canbustask_task_stack[configMINIMAL_STACK_SIZE * 2];
 StaticTask_t canbustask_tcb;
+
+StackType_t showofftask_task_stack[configMINIMAL_STACK_SIZE * 2];
+StaticTask_t showofftask_tcb;
 
 }  // namespace
 
@@ -57,6 +61,14 @@ void StartApplication()
                       1U,
                       canbustask_task_stack,
                       &canbustask_tcb);
+
+    xTaskCreateStatic(ShowOff::ShowOffTaskEntry,
+                      "showoff",
+                      configMINIMAL_STACK_SIZE * 2,
+                      nullptr,
+                      1U,
+                      showofftask_task_stack,
+                      &showofftask_tcb);
     // if (xTaskCreateStatic(MainTask::testDMJ4310FeedbackTask,
     //                       "dmJ4310Feedback",
     //                       configMINIMAL_STACK_SIZE * 2,
