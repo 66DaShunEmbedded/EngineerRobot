@@ -5,13 +5,12 @@
 namespace Control
 {
 
-constexpr float max_accel = 3.0f;
+constexpr float max_accel = 1.0f;
 constexpr float max_jerk  = 10.0f;
 
 class ChassisController
 {
    private:
-    Control::Mecanum_Config_t config_;
     Hardware::M3508 *wheels_[4];
     float curr_vx = 0.0f;
     float curr_vy = 0.0f;
@@ -19,6 +18,7 @@ class ChassisController
     float curr_ay = 0.0f;
 
    public:
+    Control::Mecanum_Config_t config_;
     Hardware::CAN *can_;
     void Update();
 

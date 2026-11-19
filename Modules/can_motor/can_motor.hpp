@@ -26,7 +26,6 @@ class CAN
     Motor *motors_[MaxMotors] = {};
     uint8_t motorCount_       = 0;
 
-    // 【修复Bug 2 & 3】标准环形队列成员变量
     TxFrame txFrames_[MaxTxFrames]         = {};
     volatile uint8_t txHead_               = 0;
     volatile uint8_t txTail_               = 0;
@@ -43,6 +42,7 @@ class CAN
     void handleRxInterrupt(CAN_HandleTypeDef *handle);
     HAL_StatusTypeDef sendMotorCommand(uint32_t frameId, uint8_t motorId, int16_t output);
     void update();
+    void clearMailBox();
 };
 
 class Motor

@@ -8,14 +8,14 @@ namespace Control
 {
 void calculate(const Mecanum_Config_t &config, float vx, float vy, float wz, float wheel_rpm[4])
 {
-    float k = (config.half_wheelbase + config.half_track) * 75 / 35.0f;
+    float k = (config.half_wheelbase + config.half_track) * 75 / 55.0f / config.k;
 
     float v_fl = (vx - vy) - k * wz;
     float v_fr = (vx + vy) + k * wz;
     float v_bl = vx + vy - k * wz;
     float v_br = vx - vy + k * wz;
 
-    float factor = RAD_S_TO_RPM / config.wheel_radius * 35;
+    float factor = RAD_S_TO_RPM / config.wheel_radius * 55 * config.k;
     wheel_rpm[0] = v_fl * factor;
     wheel_rpm[1] = v_fr * factor * -1;
     wheel_rpm[2] = v_bl * factor;

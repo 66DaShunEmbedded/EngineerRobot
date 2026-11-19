@@ -15,8 +15,8 @@ class RobotArmController
     void update();
     void setRoll(float r) { roll = r; }
     void setPitch(float p) { pitch = p; }
-    void catches() { catching = true; }
-    void releases() { catching = false; }
+    void catches() { catch_ = true; }
+    void releases() { catch_ = false; }
 
     bool setAttitudes(uint8_t index);
 
@@ -24,20 +24,24 @@ class RobotArmController
     float roll_bias = 2.03f;
 
     float roll;
-    float pitch = 0.5f;
-    float dm_kp = 5.0f;
-    float dm_kd = 0.7f;
-    bool catching;
+    float pitch     = 0.8f;
+    float lastPitch = 0.8f;
+    float dm_kp     = 9.5f;
+    float dm_kd     = 0.7f;
+
+    bool catching = false;
+    bool catch_   = false;
+    bool exchange = false;
 
    private:
     bool enabled = false;
     Hardware::CAN *canbus;
-    uint32_t cnt        = 0;
-    float hand_max_pos  = 0.0f;
-    float hand_min_pos  = 0.0f;
-    bool hand_upbound   = false;
-    bool hand_downbound = false;
-    uint32_t threshold  = false;
+    uint32_t cnt_movement = 0;
+    float hand_max_pos    = 0.0f;
+    float hand_min_pos    = 0.0f;
+    bool hand_upbound     = false;
+    bool hand_downbound   = false;
+    uint32_t threshold    = false;
 
     Hardware::M3508 &arm_hand;
     Hardware::GM6020 &arm_roll;

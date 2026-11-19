@@ -25,6 +25,9 @@ void RxCompleteCallback(UART_HandleTypeDef *huart, uint16_t Size)
     }
 }
 
+Hardware::Motor::Feedback *feedback    = &devices.arm_roll.feedback_;
+Hardware::DMJ4310::Feedback *feedback2 = &devices.arm_pitch.dmFeedback;
+
 bool enabled               = false;
 bool released              = true;
 uint8_t arm_attitude_index = 0;
@@ -84,6 +87,8 @@ void armTask(void *parameter)
         if (devices.arm_pitch.dmFeedback.state != 1 && devices.arm_pitch.isConnected())
         {
             devices.arm_pitch.clearFault();
+            HAL_CAN_Stop(&hcan);
+            HAL_CAN_Start(&hcan);
             devices.arm_pitch.enable();
         }
         else if (!devices.arm_pitch.isConnected())
@@ -93,6 +98,7 @@ void armTask(void *parameter)
 
         if (enabled && released && devices.ibus.current_state == Hardware::OK)
         {
+            chassis.config_.k              = 1.0f;
             static uint16_t last_channel_4 = devices.ibus.channels[4];
             float roll_delta               = clamp((last_channel_4 - devices.ibus.channels[4]), -50, 50) * 0.01f;
             float roll                     = arm.roll + roll_delta;
@@ -105,11 +111,17 @@ void armTask(void *parameter)
                 else if (devices.ibus.channels[7] > 1975)
                     arm.setAttitudes(3);
                 else
+                {
                     arm.setAttitudes(4);
+                    chassis.config_.k = 2.2f;
+                }
             }
             else if (devices.ibus.channels[8] < 1025)
             {
-                arm.setAttitudes(0);
+                if (devices.ibus.channels[5] < 1200)
+                    arm.setAttitudes(5);
+                else
+                    arm.setAttitudes(0);
             }
             else
                 arm.setAttitudes(1);
@@ -118,7 +130,8 @@ void armTask(void *parameter)
                 arm.releases();
             else
                 arm.catches();
-            if (std::abs(devices.ibus.channels[0] - 1500) < 20)
+
+            if (fabs(devices.ibus.channels[0] - 1500) < 20)
             {
                 if (devices.ibus.channels[1] > 1900)
                 {
@@ -129,16 +142,6 @@ void armTask(void *parameter)
                     arm.setPitch(arm.pitch - 0.01f);
                 }
             }
-            // if (devices.ibus.channels[6] > 1975)
-            // {
-            //     float pitch_delta = (devices.ibus.channels[1] - 1500) / 500.0 * 0.02f;
-            //     float pitch       = arm.pitch - pitch_delta;
-            //     arm.setPitch(pitch);
-            // }
-            // if (devices.ibus.channels[7] < 1025)
-            // {
-            //     arm.setRoll(0.0);
-            // }
         }
         vTaskDelay(pdMS_TO_TICKS(5));
     }
@@ -190,7 +193,7 @@ void canBusTask(void *parameter)
 
     while (1)
     {
-        devices.canbus.update();
+        // devices.canbus.update();
         vTaskDelay(pdMS_TO_TICKS(1));
     }
 }
