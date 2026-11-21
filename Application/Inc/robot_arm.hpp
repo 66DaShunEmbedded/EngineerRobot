@@ -2,6 +2,9 @@
 
 #include "device.hpp"
 
+constexpr float attitudes[7][2] = {
+    {-0.75f, 0.0f}, {-2.0f, 0.0f}, {-0.37f, -1.48f}, {2.4f, -3.11f}, {2.2f, -3.14f}, {0.0f, 0.0f}, {-0.75f, 0.0f}};
+
 class RobotArmController
 {
    public:
@@ -15,8 +18,8 @@ class RobotArmController
     void update();
     void setRoll(float r) { roll = r; }
     void setPitch(float p) { pitch = p; }
-    void catches() { catching = true; }
-    void releases() { catching = false; }
+    void catches() { catch_ = true; }
+    void releases() { catch_ = false; }
 
     bool setAttitudes(uint8_t index);
     /** Preset attitude selected last (0..4), for Debug::Watch (Pi telemetry) */
@@ -26,20 +29,25 @@ class RobotArmController
     float roll_bias = 2.03f;
 
     float roll;
-    float pitch = 0.5f;
-    float dm_kp = 5.0f;
-    float dm_kd = 0.7f;
-    bool catching;
+    float pitch     = 0.8f;
+    float lastPitch = 0.8f;
+    float dm_kp     = 9.5f;
+    float dm_kd     = 0.7f;
+
+    bool catching           = false;
+    bool catch_             = false;
+    bool exchange           = false;
+    bool picking_golden_ore = false;
 
    private:
     bool enabled = false;
     Hardware::CAN *canbus;
-    uint32_t cnt        = 0;
-    float hand_max_pos  = 0.0f;
-    float hand_min_pos  = 0.0f;
-    bool hand_upbound   = false;
-    bool hand_downbound = false;
-    uint32_t threshold  = false;
+    uint32_t cnt_movement = 0;
+    float hand_max_pos    = 0.0f;
+    float hand_min_pos    = 0.0f;
+    bool hand_upbound     = false;
+    bool hand_downbound   = false;
+    uint32_t threshold    = 0;
 
     Hardware::M3508 &arm_hand;
     Hardware::GM6020 &arm_roll;

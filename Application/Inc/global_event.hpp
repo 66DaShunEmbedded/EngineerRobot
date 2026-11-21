@@ -5,6 +5,13 @@
 namespace MainTask
 {
 
+typedef enum class State1
+{
+    LEFT,
+    RIGHT,
+    MID
+} DIR;
+
 void init();
 
 void remoterTask(void *parameter);
