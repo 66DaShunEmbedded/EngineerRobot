@@ -87,8 +87,7 @@ os/FreeRTOS-Kernel/timers.c \
 os/FreeRTOS-Kernel/portable/GCC/ARM_CM3/port.c
 
 # C++ sources in the application and module directories.
-# Adafruit GFX (Modules/ws2812_gfx) is not built: the matrix shows frames rendered on the Pi.
-CXX_SOURCES = $(filter-out Modules/ws2812_gfx/%,$(wildcard os/*.cpp Application/Src/*.cpp Modules/*/*.cpp))
+CXX_SOURCES = $(wildcard os/*.cpp Application/Src/*.cpp Modules/*/*.cpp)
 
 # ASM sources
 ASM_SOURCES =  \
@@ -145,8 +144,7 @@ C_DEFS =  \
 -DSTM32F103xB \
 -DWS2812_OWN_DMA1_CH5_IRQ=0 \
 -DWS2812_OWN_DMA1_CH7_IRQ=0 \
--DWS2812_DMA_IRQ_PRIORITY=1U \
--DARDUINO=100
+-DWS2812_DMA_IRQ_PRIORITY=1U
 
 
 # AS includes
@@ -166,10 +164,7 @@ C_INCLUDES =  \
 -Ios/SystemView/Config \
 -Ios/SystemView/FreeRTOS \
 -Ios/SystemView/SEGGER \
--IModules \
--IModules/arduino_compat \
--IModules/ws2812_gfx \
--IExLib/Adafruit-GFX-Library-1.13.0
+-IModules
 
 
 # Let the compiler read the switch; no grep/awk/Bash/MSYS2 dependency.

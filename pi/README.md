@@ -36,6 +36,7 @@ python pi/deploy.py --watch     # upload + restart on every save (leave it runni
 python pi/deploy.py --logs      # follow the log
 python pi/deploy.py --status
 python pi/deploy.py --install   # re-run install.sh (systemd unit changed, ...)
+python pi/deploy.py --full      # also re-upload unchanged sounds/ and fonts/ (skipped otherwise)
 ```
 
 Defaults: `xiaohei@xiaohei.local`, folder `~/er_pi` (override with `--host` / `--dest` or `ERLINK_HOST`).
@@ -73,7 +74,10 @@ Brightness default 0.04 (512 LEDs at full white would draw ~30 A); `max_brightne
 | `GET /api/debug/tasks` | per task: stack free (bytes), CPU % |
 | `POST /api/debug/config` | `{"period_ms": 50}` watch variable sample period (0 = off, min 20) |
 | `GET/PUT /api/strip` | strip config, see below |
-| `GET/PUT /api/matrix` | `{"brightness": 0.05, "scene": {...}}` |
+| `GET/PUT /api/matrix` | `{"brightness": 0.05, "scene": {...}}` (idle content, see below) |
+| `GET /api/matrix/preview.png?scale=8` | what the display shows right now (for the web page) |
+| `POST /api/text` | show text, see below; `GET /api/text` current, `DELETE /api/text` clear |
+| `GET /api/text/fonts` | fonts the text can use (`pi/fonts/` + system), and the default fallback chain |
 | `GET /api/media` | playing / queued + files in `data/media` |
 | `POST /api/media/play` | `{"source": "intro.mp4", "loop": false, "volume": 1.0, "video": true, "audio": true}` (file in `data/media`, path or URL) |
 | `POST /api/media/stop` | |
@@ -84,25 +88,49 @@ Brightness default 0.04 (512 LEDs at full white would draw ~30 A); `max_brightne
 
 ```
 curl -s localhost:8765/api/status
-curl -s -X PUT localhost:8765/api/matrix -d '{"scene": {"type": "text", "text": "工程 ENGINEER", "color": "#00c8ff"}}'
+curl -s -X POST localhost:8765/api/text -d '{"text": "工程 ENGINEER", "color": "#00c8ff"}'
+curl -s -X POST localhost:8765/api/text -d '{"text": "ORE +1", "color": "rainbow", "duration_s": 3}'
 curl -s -X POST localhost:8765/api/media/play -d '{"source": "badapple.mp4"}'
 curl -s -N localhost:8765/api/events
 ```
 
-Python (website backend): `from erlink.client import Client` → `Client().status()`, `.set_strip(...)`,
-`.set_scene(...)`, `.play(...)`, `for kind, data in Client().events(): ...`
+Python (website backend): `from erlink.client import Client` → `Client().status()`, `.robot()`,
+`.set_strip(...)`, `.show_text("ORE +1", color="rainbow", duration_s=3)`, `.set_scene(...)`, `.play(...)`,
+`.preview_png()`, `for kind, data in Client().events(): ...`
 
-### Matrix scenes (idle content)
+### Display: everything is rendered here
 
-| type | parameters |
+The MCU only shows finished frames: it has no fonts, no matrix mapping, no drawing code. What the display
+shows, highest priority first: a temporary text message → the playing video (`/api/media/play`; audio-only
+files show a spectrum visualizer) → the idle content (`PUT /api/matrix {"scene": ...}`, kept across restarts):
+
+| scene `type` | parameters |
 |---|---|
 | `off` | |
 | `solid` | `color` |
-| `text` | `text`, `color`, `background`, `speed` (px/s, scrolls when longer than 32 px), `size`, `font` (TTF/TTC path; CJK fonts are picked up automatically) |
+| `text` | same as `POST /api/text` |
 | `image` | `path`, `fit` (`crop` / `pad` / `stretch`); animated GIF / WebP / APNG play |
 
-Video files / streams replace the idle scene while they play (`/api/media/play`); audio-only files show a
-spectrum visualizer.
+### Text (`POST /api/text`, `erlink/text.py`)
+
+Rendered with Pillow on the Pi (crisp 1-bit glyphs, Chinese works), streamed as frames like video.
+Without `duration_s` / `loops` the text becomes the idle content; with one of them it is a temporary message
+over everything (video included, its audio keeps playing), and the previous content comes back afterwards.
+
+| field | default | |
+|---|---|---|
+| `text` | | lines separated by `
+` |
+| `mode` | `auto` | `auto` static when it fits, else scroll · `static` · `scroll` (marquee) · `blink` · `lines` (one line at a time) |
+| `color` | white | `"#rrggbb"`, `[r, g, b]` or `"rainbow"` (animated) |
+| `background` | black | |
+| `size` | `auto` | font px, `auto` = largest that fits the height (and, in auto / static mode, the width if possible) |
+| `font` | | name from `/api/text/fonts` or a path, tried first. Each character uses the first font that has it: this one, `pi/fonts/`, DejaVu Sans Bold (Latin, digits), then the CJK fonts |
+| `bold`, `smooth` | false | thicker strokes · anti-aliased glyphs |
+| `speed`, `direction`, `gap` | 24, `left`, 32 | scroll px/s, `left` / `right`, px between repeats |
+| `align` | `center` | static placement: `left` / `center` / `right` |
+| `blink_hz`, `hold_s` | 2, 2.0 | blink rate · time per line in `lines` mode |
+| `duration_s`, `loops` | | temporary: seconds, or scroll passes / blinks / line cycles |
 
 ### LED strip
 
@@ -148,7 +176,7 @@ channel) and can power-cycle itself (`--reboot-every 10`) to test the startup so
 
 ## Troubleshooting
 
-* `journalctl --user -u erlink -f` on the Pi, or `python pi/deploy.py --logs`.
+* `journalctl --user-unit=erlink -f` on the Pi, or `python pi/deploy.py --logs`.
 * `/api/status` → `link.connected` false: no `/dev/ttyUSB0` (cable, CH340 power). `mcu` null: no INFO from
   the MCU (MCU off, wrong firmware, TX/RX wires). `mcu.proto` ≠ 1: firmware and Pi code out of sync.
 * `stream.mcu_underruns` growing: the Pi sends packets too late (CPU load on the Pi, USB). Lower `stream.fps`.

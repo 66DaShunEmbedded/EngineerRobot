@@ -55,3 +55,5 @@ tools/
 # Python
 __pycache__/
 *.pyc
+# deploy.py: which sounds / fonts are already on the Pi (per PC)
+pi/.deploy_manifest.json

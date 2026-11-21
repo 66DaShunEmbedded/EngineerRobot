@@ -10,10 +10,13 @@ Upload the Raspberry Pi code (this folder) to the Pi and restart the service. Ru
 
 Uses the ssh key login (BatchMode). Host: --host, or $ERLINK_HOST, default xiaohei@xiaohei.local.
 Only the code is replaced on the Pi: config.json and data/ (state, media files) are kept.
+Files in sounds/ and fonts/ stay on the Pi too, so they are only uploaded when they changed since the last
+deploy to that host (pi/.deploy_manifest.json); --full uploads everything.
 """
 
 import argparse
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -25,10 +28,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_HOST = os.environ.get("ERLINK_HOST", "xiaohei@xiaohei.local")
 DEFAULT_DEST = os.environ.get("ERLINK_DEST", "~/er_pi")
 SERVICE = "erlink"
+MANIFEST = os.path.join(HERE, ".deploy_manifest.json")
 
 SKIP_DIRS = {"__pycache__", ".venv", "venv", "data", ".idea", ".git", ".pytest_cache"}
-SKIP_FILES = {"config.json", "deploy.py"}
+SKIP_FILES = {"config.json", "deploy.py", ".deploy_manifest.json"}
 TEXT_SUFFIXES = {".py", ".sh", ".service", ".json", ".md", ".txt", ".html", ".js", ".css", ".cfg", ".ini"}
+ASSET_DIRS = ("sounds/", "fonts/")  # kept on the Pi between deploys: upload only what changed
 
 
 def files():
@@ -45,11 +50,37 @@ def snapshot():
     return {rel: (os.stat(path).st_mtime_ns, os.stat(path).st_size) for path, rel in files()}
 
 
-def build_tarball():
+def load_manifest(host):
+    try:
+        with open(MANIFEST, encoding="utf-8") as f:
+            return json.load(f).get(host, {})
+    except (OSError, ValueError):
+        return {}
+
+
+def save_manifest(host, assets):
+    try:
+        with open(MANIFEST, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    data[host] = assets
+    with open(MANIFEST, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1)
+
+
+def build_tarball(uploaded_assets=None):
+    """-> (tar.gz bytes, file count, {asset: [mtime_ns, size]}). Assets already on the Pi are left out."""
     buf = io.BytesIO()
     count = 0
+    assets = {}
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         for path, rel in files():
+            if rel.startswith(ASSET_DIRS):
+                st = os.stat(path)
+                assets[rel] = [st.st_mtime_ns, st.st_size]
+                if uploaded_assets and uploaded_assets.get(rel) == assets[rel]:
+                    continue
             with open(path, "rb") as f:
                 data = f.read()
             if os.path.splitext(rel)[1] in TEXT_SUFFIXES:
@@ -60,7 +91,7 @@ def build_tarball():
             info.mode = 0o755 if rel.endswith(".sh") else 0o644
             tar.addfile(info, io.BytesIO(data))
             count += 1
-    return buf.getvalue(), count
+    return buf.getvalue(), count, assets
 
 
 def ssh(host, command, data=None, tty=False, check=True, capture=False):
@@ -75,11 +106,12 @@ def ssh(host, command, data=None, tty=False, check=True, capture=False):
     return r
 
 
-def deploy(host, dest, install):
+def deploy(host, dest, install, full=False):
     t0 = time.monotonic()
-    data, count = build_tarball()
-    # replace the code folders as a whole (removed files disappear too); keep config.json, data/, sounds/
+    data, count, assets = build_tarball(None if full else load_manifest(host))
+    # replace the code folders as a whole (removed files disappear too); keep config.json, data/, sounds/, fonts/
     ssh(host, f"mkdir -p {dest} && rm -rf {dest}/erlink {dest}/systemd && tar -xzf - -C {dest}", data)
+    save_manifest(host, assets)
     print(f"uploaded {count} files ({len(data) / 1024:.0f} KiB) to {host}:{dest} in {time.monotonic() - t0:.1f} s")
     installed = ssh(host, f"test -f ~/.config/systemd/user/{SERVICE}.service", check=False).returncode == 0
     if install or not installed:
@@ -89,8 +121,8 @@ def deploy(host, dest, install):
                   f"systemctl --user --no-pager --lines=6 status {SERVICE} | head -n 14", check=False)
 
 
-def watch(host, dest, install):
-    deploy(host, dest, install)
+def watch(host, dest, install, full=False):
+    deploy(host, dest, install, full)
     last = snapshot()
     print("watching for changes (Ctrl+C to stop)")
     while True:
@@ -116,19 +148,21 @@ def main():
     ap.add_argument("--watch", action="store_true", help="re-deploy on every change")
     ap.add_argument("--logs", action="store_true", help="follow the service log")
     ap.add_argument("--status", action="store_true", help="show the service status")
+    ap.add_argument("--full", action="store_true", help="upload sounds/ and fonts/ even if unchanged")
     args = ap.parse_args()
     if shutil.which("ssh") is None:
         sys.exit("ssh not found (Windows: Settings > Optional features > OpenSSH Client)")
     try:
         if args.logs:
-            ssh(args.host, f"journalctl --user -u {SERVICE} -n 80 -f", tty=True, check=False)
+            # user units log to the system journal on Raspberry Pi OS (no per-user journal files)
+            ssh(args.host, f"journalctl --user-unit={SERVICE} -n 80 -f", tty=True, check=False)
         elif args.status:
             ssh(args.host, f"systemctl --user --no-pager status {SERVICE} | head -n 12; "
                            f"curl -s --max-time 2 http://127.0.0.1:8765/api/status | head -c 1500; echo", check=False)
         elif args.watch:
-            watch(args.host, args.dest, args.install)
+            watch(args.host, args.dest, args.install, args.full)
         else:
-            deploy(args.host, args.dest, args.install)
+            deploy(args.host, args.dest, args.install, args.full)
     except KeyboardInterrupt:
         print()
 

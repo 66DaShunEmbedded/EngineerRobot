@@ -1,5 +1,6 @@
 """
-WS2812 matrix: layout (LED wiring order), RGB -> wire bytes encoder, and the idle scenes.
+WS2812 matrix: layout (LED wiring order), RGB -> wire bytes encoder, and the idle scenes
+(text lives in erlink/text.py).
 
 Layout / encoder come from led_test_er/Tools/media_stream/ws2812_stream.py (same mapping as
 Modules/ws2812/ws2812_matrix.cpp). The MCU shows the wire bytes as they are (ShowRaw), so gamma,
@@ -182,70 +183,6 @@ def _pil():
         raise RuntimeError("Pillow is needed for text / image scenes (apt install python3-pil)") from e
 
 
-FONT_CANDIDATES = (
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",  # CJK
-    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    "C:/Windows/Fonts/msyh.ttc",
-    "C:/Windows/Fonts/arialbd.ttf",
-)
-
-
-def load_font(path, size):
-    _, _, ImageFont = _pil()
-    for cand in ([path] if path else []) + list(FONT_CANDIDATES):
-        if cand and os.path.exists(cand):
-            try:
-                return ImageFont.truetype(cand, size)
-            except OSError:
-                continue
-    return ImageFont.load_default()
-
-
-class TextScene(Scene):
-    """Scrolling (or centered, when it fits) text. 1 bit rendering: crisp on 16 px of LEDs."""
-
-    kind = "text"
-
-    def __init__(self, layout, params, font_path=None):
-        super().__init__(layout, params)
-        Image, ImageDraw, _ = _pil()
-        text = str(params.get("text", ""))
-        size = int(params.get("size", layout.frame_h - 2))
-        fg = parse_color(params.get("color"), (255, 255, 255))
-        bg = parse_color(params.get("background"), (0, 0, 0))
-        self.speed = float(params.get("speed", 20.0))  # px / s, 0 = static
-        font = load_font(params.get("font") or font_path, size)
-        fw, fh = layout.frame_w, layout.frame_h
-
-        probe = ImageDraw.Draw(Image.new("1", (1, 1)))
-        left, top, right, bottom = probe.textbbox((0, 0), text, font=font)
-        tw, th = max(1, right - left), max(1, bottom - top)
-        mask = Image.new("1", (tw, fh), 0)
-        d = ImageDraw.Draw(mask)
-        d.fontmode = "1"
-        d.text((-left, (fh - th) // 2 - top), text, font=font, fill=1)
-
-        self.scroll = tw > fw and self.speed > 0
-        if self.scroll:  # text runs in from the right and out to the left
-            canvas = Image.new("RGB", (tw + 2 * fw, fh), bg)
-            canvas.paste(Image.new("RGB", (tw, fh), fg), (fw, 0), mask)
-        else:
-            canvas = Image.new("RGB", (fw, fh), bg)
-            canvas.paste(Image.new("RGB", (tw, fh), fg), ((fw - tw) // 2, 0), mask)
-        self.canvas = canvas
-        self.span = canvas.width - fw
-        self.t0 = time.monotonic()
-        self.static = canvas.crop((0, 0, fw, fh)).tobytes() if not self.scroll else None
-
-    def frame(self, now):
-        if self.static is not None:
-            return self.static
-        x = int((now - self.t0) * self.speed) % max(1, self.span)
-        return self.canvas.crop((x, 0, x + self.layout.frame_w, self.layout.frame_h)).tobytes()
-
-
 def fit_image(img, w, h, fit):
     Image, _, _ = _pil()
     img = img.convert("RGB")
@@ -294,14 +231,20 @@ class ImageScene(Scene):
         return self.frames[-1]
 
 
-SCENES = {"off": Scene, "solid": SolidScene, "text": TextScene, "image": ImageScene}
+SCENES = ("off", "solid", "text", "image")
 
 
 def make_scene(layout, params, font_path=None):
+    """Scene from its JSON description: off / solid / text (erlink/text.py) / image"""
     params = dict(params or {"type": "off"})
     kind = params.pop("type", "off")
-    if kind not in SCENES:
-        raise ValueError(f"unknown scene {kind!r}, one of {sorted(SCENES)}")
     if kind == "text":
+        from .text import TextScene  # imported here: text.py builds on this module
         return TextScene(layout, params, font_path)
-    return SCENES[kind](layout, params)
+    if kind == "solid":
+        return SolidScene(layout, params)
+    if kind == "image":
+        return ImageScene(layout, params)
+    if kind == "off":
+        return Scene(layout, params)
+    raise ValueError(f"unknown scene {kind!r}, one of {list(SCENES)}")

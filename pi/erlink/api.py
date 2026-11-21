@@ -7,7 +7,10 @@ HTTP JSON API for the control website (stdlib only). See pi/README.md for the fu
   GET  /api/debug/vars | logs?since=N | events?since=N | tasks
   POST /api/debug/config                {"period_ms": 100, "send_desc": false}
   GET  /api/strip       PUT /api/strip  {"enabled", "brightness", "segments": [...]}
-  GET  /api/matrix      PUT /api/matrix {"brightness": 0.05, "scene": {"type": "text", "text": "HELLO"}}
+  GET  /api/matrix      PUT /api/matrix {"brightness": 0.05, "scene": {"type": "image", "path": "logo.png"}}
+  GET  /api/matrix/preview.png?scale=8  what the display shows
+  POST /api/text        {"text": "工程", "color": "rainbow", "mode": "auto", "duration_s": 5, ...} (text.py)
+  GET  /api/text        DELETE /api/text     GET /api/text/fonts
   GET  /api/media       POST /api/media/play {"source": "x.mp4", "loop": false, "volume": 1.0}
                         POST /api/media/stop
   GET  /api/audio       PUT /api/audio  {"volume": 1.0, "muted": false}
@@ -58,7 +61,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(length))
         if self.cors:
             self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
         for k, v in extra:
             self.send_header(k, v)
@@ -89,6 +92,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):  # noqa: N802
         self._dispatch("PUT")
+
+    def do_DELETE(self):  # noqa: N802
+        self._dispatch("DELETE")
 
     def _dispatch(self, method):
         url = urlparse(self.path)
@@ -164,6 +170,29 @@ class Handler(BaseHTTPRequestHandler):
             self.engine.set_scene(_body_dict(body["scene"]))
         return self.engine.status()["matrix"]
 
+    def matrix_preview(self, q, body):
+        data = self.engine.preview_png(int(q.get("scale", 8)))
+        self._headers(HTTPStatus.OK, "image/png", len(data), extra=(("Cache-Control", "no-store"),))
+        self.wfile.write(data)
+
+    def show_text(self, q, body):
+        body = _body_dict(body)
+        if "text" not in body:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "text missing")
+        return self.engine.show_text(body)
+
+    def get_text(self, q, body):
+        return self.engine.text_status()
+
+    def clear_text(self, q, body):
+        return self.engine.clear_text()
+
+    def text_fonts(self, q, body):
+        from .text import font_chain, fonts
+        chain = font_chain(None, self.engine.font)
+        return {"default_chain": [os.path.splitext(os.path.basename(p))[0] for p in chain if p],
+                "fonts": sorted(fonts())}
+
     def get_media(self, q, body):
         return {**self.engine.media_status(), **self.engine.list_media()}
 
@@ -236,6 +265,11 @@ ROUTES = {
     ("PUT", "/api/strip"): Handler.put_strip,
     ("GET", "/api/matrix"): Handler.get_matrix,
     ("PUT", "/api/matrix"): Handler.put_matrix,
+    ("GET", "/api/matrix/preview.png"): Handler.matrix_preview,
+    ("POST", "/api/text"): Handler.show_text,
+    ("GET", "/api/text"): Handler.get_text,
+    ("DELETE", "/api/text"): Handler.clear_text,
+    ("GET", "/api/text/fonts"): Handler.text_fonts,
     ("GET", "/api/media"): Handler.get_media,
     ("POST", "/api/media/play"): Handler.media_play,
     ("POST", "/api/media/stop"): Handler.media_stop,

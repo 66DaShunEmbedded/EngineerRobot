@@ -53,9 +53,6 @@ file(GLOB_RECURSE PROJECT_CPP_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Application/Src/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Modules/*.cpp"
 )
-# Adafruit GFX (Modules/ws2812_gfx) is not built: the matrix shows frames rendered on the Raspberry Pi,
-# and the library pulls in malloc(). Drop this filter (and the one in the Makefile) to draw on the MCU.
-list(FILTER PROJECT_CPP_SOURCES EXCLUDE REGEX "/Modules/ws2812_gfx/")
 
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE ${PROJECT_CPP_SOURCES})
 
@@ -63,9 +60,6 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE ${PROJECT_CPP_SOURCES})
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     Modules
     Application/Inc
-    Modules/arduino_compat
-    Modules/ws2812_gfx
-    ExLib/Adafruit-GFX-Library-1.13.0
 )
 
 # Add project symbols (macros)
@@ -75,7 +69,6 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     WS2812_OWN_DMA1_CH5_IRQ=0
     WS2812_OWN_DMA1_CH7_IRQ=0
     WS2812_DMA_IRQ_PRIORITY=1U  # the Pi link audio DMA IRQ (0) must preempt the LED refill
-    ARDUINO=100  # Arduino >= 1.0 API for Adafruit GFX (shim in Modules/arduino_compat)
 )
 
 # Remove wrong libob.a library dependency when using cpp files

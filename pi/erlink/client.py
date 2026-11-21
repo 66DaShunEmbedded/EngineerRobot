@@ -6,7 +6,8 @@ Small client for the erlink HTTP API, for the website backend (stdlib only).
     c.status()["mcu"]["vin_mv"]
     c.robot()["clamp"]["state"], c.robot()["arm"]["pitch_deg"]
     c.set_strip({"segments": [{"mode": "breathe", "color": "#ff0000", "speed": 64}]})
-    c.set_scene({"type": "text", "text": "ENGINEER", "color": "#00ffff"})
+    c.show_text("ENGINEER", color="#00ffff")                  # stays (idle content)
+    c.show_text("ORE +1", color="rainbow", duration_s=3)      # temporary, then back to what was shown
     c.play("intro.mp4")
     for kind, data in c.events():      # live: status / vars / robot / log / event / tasks
         ...
@@ -72,6 +73,25 @@ class Client:
 
     def set_scene(self, scene):
         return self._call("PUT", "/api/matrix", {"scene": scene})
+
+    def show_text(self, text, **opts):
+        """Text on the display (rendered on the Pi). opts: mode, color ('rainbow'), background, speed,
+        direction, size, font, bold, smooth, align, gap, blink_hz, hold_s, duration_s / loops (temporary)"""
+        return self._call("POST", "/api/text", {"text": text, **opts})
+
+    def clear_text(self):
+        return self._call("DELETE", "/api/text")
+
+    def text(self):
+        return self._call("GET", "/api/text")
+
+    def fonts(self):
+        return self._call("GET", "/api/text/fonts")
+
+    def preview_png(self, scale=8):
+        """PNG bytes of what the display shows"""
+        with urllib.request.urlopen(f"{self.base}/api/matrix/preview.png?scale={scale}", timeout=self.timeout) as r:
+            return r.read()
 
     def set_brightness(self, value):
         return self._call("PUT", "/api/matrix", {"brightness": value})

@@ -75,6 +75,8 @@ class Engine:
             self.scene = make_scene(self.layout, state.get("scene", cfg["scene"]), self.font)
         except (ValueError, RuntimeError, OSError) as e:
             log.warning("idle scene: %s", e)
+        self.overlay = None   # temporary text (text.py) shown over media video and the idle scene
+        self.last_rgb = None  # last frame sent, before gamma / brightness (preview)
         self.matrix_current_a = 0.0
 
         # audio
@@ -400,9 +402,17 @@ class Engine:
                 now = time.monotonic()
 
                 # ---- build the next packet first, so it leaves the moment a buffer is free ----
+                # display: temporary text > media video > idle scene (media audio keeps playing)
                 frame, audio, gain = self._next_media()
+                ov = self.overlay
+                if ov is not None:
+                    if ov.finished(now):
+                        self._end_overlay(ov, "done")
+                    else:
+                        frame = ov.frame(now)
                 if frame is None:
                     frame = self.scene.frame(now)
+                self.last_rgb = frame
                 flags = P.PKT_FLAG_END if end else 0
                 wire = b""
                 if s.led_bytes:
@@ -576,6 +586,9 @@ class Engine:
     # settings (API)
     # =================================================================================================
     def set_scene(self, params):
+        if params.get("type") == "text":  # same rules as POST /api/text (temporary with duration_s / loops)
+            self.show_text({k: v for k, v in params.items() if k != "type"})
+            return self.scene.describe()
         scene = make_scene(self.layout, params, self.font)  # raises ValueError / RuntimeError
         self.scene = scene
         self.state.set("scene", scene.describe())
@@ -585,6 +598,57 @@ class Engine:
         self.encoder.set_brightness(value)
         self.state.set("brightness", self.encoder.brightness)
         return self.encoder.brightness
+
+    # ---- text (rendered here, streamed as frames) ----
+    def show_text(self, params):
+        """Persistent text (idle content) or, with duration_s / loops, a temporary message over everything"""
+        from .text import TextScene
+        scene = TextScene(self.layout, params, self.font)  # raises ValueError / RuntimeError
+        if scene.temporary:
+            self.overlay = scene
+        else:
+            self.overlay = None
+            self.scene = scene
+            self.state.set("scene", scene.describe())
+        self.debug.add_event("text", text=scene.text, **scene.info())
+        return {"text": scene.text, **scene.info()}
+
+    def clear_text(self):
+        """Remove the temporary message; persistent text goes back to 'off'"""
+        ov, self.overlay = self.overlay, None
+        if ov is not None:
+            self.debug.add_event("text_end", reason="cleared")
+        if self.scene.kind == "text":
+            self.scene = Scene(self.layout)
+            self.state.set("scene", {"type": "off"})
+        return self.text_status()
+
+    def _end_overlay(self, ov, why):
+        if self.overlay is ov:
+            self.overlay = None
+            self.debug.add_event("text_end", reason=why)
+
+    def text_status(self):
+        ov = self.overlay
+        return {"temporary": None if ov is None else {**ov.describe(), **ov.info()},
+                "scene": self.scene.describe()}
+
+    def preview_png(self, scale=8):
+        """What the display shows (before gamma / brightness), scaled up, as PNG"""
+        from io import BytesIO
+
+        from PIL import Image
+        rgb = self.last_rgb if self.streaming else None
+        if rgb is None:  # not streaming: render the current content on demand
+            now = time.monotonic()
+            ov = self.overlay
+            rgb = ov.frame(now) if ov is not None and not ov.finished(now) else self.scene.frame(now)
+        w, h = self.layout.frame_w, self.layout.frame_h
+        scale = max(1, min(32, int(scale)))
+        img = Image.frombytes("RGB", (w, h), bytes(rgb)).resize((w * scale, h * scale), Image.Resampling.NEAREST)
+        buf = BytesIO()
+        img.save(buf, "PNG")
+        return buf.getvalue()
 
     def set_strip(self, data):
         self.strip.update(data)  # raises ValueError
@@ -672,7 +736,8 @@ class Engine:
             "media": self.media_status(),
             "matrix": {"width": self.layout.width, "height": self.layout.height,
                        "brightness": self.encoder.brightness, "max_brightness": self.encoder.max_brightness,
-                       "current_a": round(self.matrix_current_a, 2), "scene": self.scene.describe()},
+                       "current_a": round(self.matrix_current_a, 2), "scene": self.scene.describe(),
+                       "text_overlay": None if self.overlay is None else self.overlay.info()},
             "audio": self.audio_status(),
             "strip": self.strip_status(),
         }

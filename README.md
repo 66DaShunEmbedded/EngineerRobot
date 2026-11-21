@@ -78,7 +78,8 @@ before enabling any motor test.
 The `pilink` task (`Application/Src/pi_task.cpp`) connects the robot to the Raspberry Pi over the one USB
 cable (CH340 on USART2, 2 Mbaud). The Pi renders and streams; the MCU only moves bytes with DMA:
 
-* WS2812 matrix 32×16 (PA1): frames from the Pi, shown as they are (`ShowRaw`).
+* WS2812 display 32×16 (PA1): frames from the Pi, shown as they are (`ShowRaw`). The MCU has no matrix,
+  font or text code at all: layout, text, images and video are rendered on the Pi and streamed.
 * Buzzer / speaker (PB8, TIM4_CH3 PWM): 36 kHz 8-bit audio from the Pi. A startup sound plays at every MCU boot.
 * LED strip around the car (PA0, 100 LEDs): effects rendered on the MCU (`strip_effects.cpp`), configured by the Pi.
 * Input voltage (PA4, `Modules/power_monitor`): state, voltage and events reported to the Pi.
@@ -109,7 +110,7 @@ System changes made for it:
 * **RAM**: the 5.5 KB A/B stream buffer fits because SEGGER SystemView is off (`os/diagnostic_config.h`,
   ~4 KB), the FreeRTOS timer task is off (`configUSE_TIMERS 0`, no software timers were used, ~1.3 KB), there is no
   heap (dynamic allocation is not allowed anyway; `exit` / `operator delete` / `__aeabi_atexit` are stubbed so newlib's
-  stdio and malloc stay out), and the matrix has no pixel buffer (Adafruit GFX is excluded from the build).
+  stdio and malloc stay out), and the display has no pixel buffer (Adafruit GFX and the MCU matrix layer are gone).
   RAM use: 94 %. The TASKS telemetry on the web page shows every task's minimum free stack: most 1 KB stacks can
   probably shrink, which is where the next RAM comes from.
 * Per-task CPU time: `configGENERATE_RUN_TIME_STATS` on the DWT cycle counter.
