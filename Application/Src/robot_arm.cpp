@@ -3,9 +3,6 @@
 #include "m3508/m3508.hpp"
 #include "math.h"
 
-const float attitudes[6][2] = {
-    {-0.75f, 0.0f}, {-2.0f, 0.0f}, {-0.37f, -1.48f}, {2.4f, -3.11f}, {2.2f, -3.14f}, {0.0f, 0.0f}};
-
 bool RobotArmController::handResetZero()
 {
     static float previous_position = arm_hand.acc_posit_;
@@ -96,14 +93,14 @@ void RobotArmController::update()
         if (catching)
             arm_roll.pidPos.updatePidConfig(1200, 0, 100);
         else
-            arm_roll.pidPos.updatePidConfig(500, 0, 10);
+            arm_roll.pidPos.updatePidConfig(1200, 20, 100);
 
         static float smooth_pitch = 0.0f;
         if (cnt_movement < threshold)
         {
             float target_pitch = (pitch + lastPitch) * 0.5f;
             float err          = target_pitch - smooth_pitch;
-            smooth_pitch += Control::clamp(err, 0.08f);
+            smooth_pitch += Control::clamp(err, 0.05f);
             arm_pitch.sendMit(smooth_pitch, 0.3f, dm_kp, dm_kd, 1.0f);
             arm_roll.sendCurrent();
         }
@@ -128,7 +125,7 @@ void RobotArmController::update()
             arm_roll.setTargetPos(smooth_roll);
             arm_roll.sendCurrent();
 
-            if (cnt_movement >= threshold * 2.5)
+            if (fabsf(arm_roll.acc_posit_ - roll - roll_bias) < 0.1f && arm_roll.feedback_.speed_ < 0.09f)
             {
                 float err = pitch - smooth_pitch;
                 smooth_pitch += Control::clamp(err, 0.08f);
@@ -140,15 +137,19 @@ void RobotArmController::update()
 
 bool RobotArmController::setAttitudes(uint8_t index)
 {
-    if (index < 6)
+    if (index < 7)
     {
         if (current_attitude_index == index)
             return false;
+
+        if (index != 6)
+            picking_golden_ore = false;
+
         lastPitch    = arm_pitch.dmFeedback.position;
         pitch        = attitudes[index][0];
         cnt_movement = 0;
 
-        if (fabsf(roll - attitudes[index][1]) > 0.1f)
+        if (fabsf(arm_roll.acc_posit_ - roll_bias - attitudes[index][1]) > 0.1f)
         {
             roll      = attitudes[index][1];
             threshold = 50;

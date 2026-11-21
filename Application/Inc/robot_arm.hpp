@@ -2,6 +2,9 @@
 
 #include "device.hpp"
 
+constexpr float attitudes[7][2] = {
+    {-0.75f, 0.0f}, {-2.0f, 0.0f}, {-0.37f, -1.48f}, {2.4f, -3.11f}, {2.2f, -3.14f}, {0.0f, 0.0f}, {-0.75f, 0.0f}};
+
 class RobotArmController
 {
    public:
@@ -29,9 +32,10 @@ class RobotArmController
     float dm_kp     = 9.5f;
     float dm_kd     = 0.7f;
 
-    bool catching = false;
-    bool catch_   = false;
-    bool exchange = false;
+    bool catching           = false;
+    bool catch_             = false;
+    bool exchange           = false;
+    bool picking_golden_ore = false;
 
    private:
     bool enabled = false;
@@ -41,7 +45,7 @@ class RobotArmController
     float hand_min_pos    = 0.0f;
     bool hand_upbound     = false;
     bool hand_downbound   = false;
-    uint32_t threshold    = false;
+    uint32_t threshold    = 0;
 
     Hardware::M3508 &arm_hand;
     Hardware::GM6020 &arm_roll;

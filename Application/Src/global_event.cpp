@@ -99,13 +99,24 @@ void armTask(void *parameter)
         if (enabled && released && devices.ibus.current_state == Hardware::OK)
         {
             chassis.config_.k              = 1.0f;
+            DIR dir                        = DIR::MID;
+            static DIR roll_dir            = DIR::MID;
+            static uint32_t cnt_dir        = 0;
             static uint16_t last_channel_4 = devices.ibus.channels[4];
-            float roll_delta               = clamp((last_channel_4 - devices.ibus.channels[4]), -50, 50) * 0.01f;
-            float roll                     = arm.roll + roll_delta;
-            arm.setRoll(roll);
+            float delta                    = last_channel_4 - devices.ibus.channels[4];
+            if (delta < -10)
+            {
+                dir = DIR::RIGHT;
+            }
+            else if (delta > 10)
+            {
+                dir = DIR::LEFT;
+            }
             last_channel_4 = devices.ibus.channels[4];
             if (devices.ibus.channels[8] > 1975)
             {
+                roll_dir = DIR::MID;
+                cnt_dir  = 0;
                 if (devices.ibus.channels[6] > 1975)
                     arm.setAttitudes(2);
                 else if (devices.ibus.channels[7] > 1975)
@@ -118,13 +129,44 @@ void armTask(void *parameter)
             }
             else if (devices.ibus.channels[8] < 1025)
             {
+                dir      = DIR::MID;
+                roll_dir = DIR::MID;
+                cnt_dir  = 0;
                 if (devices.ibus.channels[5] < 1200)
+                {
                     arm.setAttitudes(5);
+                    arm.picking_golden_ore = true;
+                }
                 else
                     arm.setAttitudes(0);
             }
             else
-                arm.setAttitudes(1);
+            {
+                if (arm.picking_golden_ore)
+                    arm.setAttitudes(6);
+                else
+                    arm.setAttitudes(1);
+                if (dir != DIR::MID && dir != roll_dir)
+                {
+                    roll_dir = dir;
+                    cnt_dir  = 0;
+                }
+                if (roll_dir != DIR::MID)
+                {
+                    if (cnt_dir < 20)
+                        cnt_dir++;
+                    if (cnt_dir < 20)
+                        arm.setPitch(attitudes[1][0]);
+                    else
+                    {
+                        arm.setPitch(attitudes[1][0] - 0.5);
+                        if (roll_dir == DIR::LEFT)
+                            arm.setRoll(1.47);
+                        if (roll_dir == DIR::RIGHT)
+                            arm.setRoll(-1.37);
+                    }
+                }
+            }
 
             if (devices.ibus.channels[9] > 1800)
                 arm.releases();
