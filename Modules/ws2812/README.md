@@ -21,6 +21,13 @@ WS2812 / WS2812B driver for STM32F103 (HAL), timer PWM + DMA.
 - `DMA1_Channel5_IRQHandler` / `DMA1_Channel7_IRQHandler` are defined by the library.
   If CubeMX later generates them, define `WS2812_OWN_DMA1_CH5_IRQ=0` (and/or `_CH7_`)
   and call `Ws2812_DmaIrqHandler(5)` / `(7)` from the generated handler.
+- DMA paced by the timer's update event instead (`Config::request = DmaRequest::Update`):
+  TIM1_UP → Channel5, TIM2_UP → Channel2, TIM3_UP → Channel3, TIM4_UP → Channel7, one string per timer.
+  This robot: the matrix on PA1 uses TIM2_UP / DMA1_Channel2, because Channel7 is USART2_TX (Pi link).
+  The handler of a channel CubeMX does not generate is defined in `stm32f1xx_it.c` (USER CODE 1).
+- `ShowSolid(color)` sends one color to all LEDs without a pixel buffer (blanking a `ShowRaw()`-only matrix).
+- `Start()` / `Stop()` update the shared `TIMx->DIER` with interrupts masked, so strings on one timer can be
+  started from different contexts (task and IRQ).
 - WS2812 needs ~0.7 x VDD for a logic high; at 5 V supply a 3.3 V signal is marginal.
   Use a level shifter (e.g. 74AHCT125) or power the first LED slightly lower if it flickers.
 

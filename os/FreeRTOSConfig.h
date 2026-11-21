@@ -64,7 +64,9 @@ extern uint32_t SystemCoreClock;
 /******************************************************************************/
 /* Software timer related definitions. ****************************************/
 /******************************************************************************/
-#define configUSE_TIMERS             1
+/* Off: no software timer is used, and the timer service task costs ~1.3 KB RAM (stack, TCB, queue).
+ * Set to 1 (and INCLUDE_xTimerPendFunctionCall) to use xTimerCreateStatic() again. */
+#define configUSE_TIMERS             0
 #define configTIMER_TASK_PRIORITY    (configMAX_PRIORITIES - 1)
 #define configTIMER_TASK_STACK_DEPTH 256
 #define configTIMER_QUEUE_LENGTH     10
@@ -131,7 +133,17 @@ See http://www.FreeRTOS.org/RTOS-Cortex-M3-M4.html. */
 /******************************************************************************/
 /* Run time and task stats gathering related definitions. *********************/
 /******************************************************************************/
-#define configGENERATE_RUN_TIME_STATS 0
+/* Per-task CPU time, reported to the Raspberry Pi (Application/Src/pi_task.cpp, TASKS message).
+ * Clock: the DWT cycle counter (SystemCoreClock, 32 bit: wraps every ~60 s at 72 MHz, so read deltas
+ * more often than that). Costs one register read per context switch. */
+#define configGENERATE_RUN_TIME_STATS 1
+#define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS()             \
+    do                                                       \
+    {                                                        \
+        CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;      \
+        DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;                 \
+    } while (0)
+#define portGET_RUN_TIME_COUNTER_VALUE() (DWT->CYCCNT)
 // #define configSTATS_BUFFER_MAX_LENGTH 65535
 // #define configUSE_STATS_FORMATTING_FUNCTIONS 0
 #define configUSE_TRACE_FACILITY RM_ENABLE_SYSTEMVIEW
@@ -176,10 +188,10 @@ See http://www.FreeRTOS.org/RTOS-Cortex-M3-M4.html. */
 #define INCLUDE_xTaskGetSchedulerState      1
 #define INCLUDE_xTaskGetCurrentTaskHandle   1
 #define INCLUDE_uxTaskGetStackHighWaterMark 1
-#define INCLUDE_xTaskGetIdleTaskHandle      0
+#define INCLUDE_xTaskGetIdleTaskHandle      1
 #define INCLUDE_eTaskGetState               1
 #define INCLUDE_xEventGroupSetBitFromISR    1
-#define INCLUDE_xTimerPendFunctionCall      1
+#define INCLUDE_xTimerPendFunctionCall      0
 #define INCLUDE_xTaskAbortDelay             1
 #define INCLUDE_xTaskGetHandle              0
 #define INCLUDE_xTaskResumeFromISR          1

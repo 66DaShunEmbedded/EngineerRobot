@@ -52,3 +52,6 @@ compile_commands.json
 compile_commands.json
 
 tools/
+# Python
+__pycache__/
+*.pyc

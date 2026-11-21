@@ -44,6 +44,20 @@ uint8_t LookupDmaChannel(const TIM_TypeDef *tim, uint32_t channel)
     return 0U;
 }
 
+/** DMA1 channel (1..7) serving the TIMx_UP request, 0 if none (RM0008 table 78) */
+uint8_t LookupUpdateDmaChannel(const TIM_TypeDef *tim)
+{
+    if (tim == TIM1)
+        return 5U;
+    if (tim == TIM2)
+        return 2U;
+    if (tim == TIM3)
+        return 3U;
+    if (tim == TIM4)
+        return 7U;
+    return 0U;
+}
+
 /** Counter clock of the timer after its prescaler */
 uint32_t TimerCounterClock(const TIM_TypeDef *tim)
 {
@@ -75,9 +89,10 @@ bool Ws2812Strip::Init()
     if (config.tim == nullptr || config.count == 0U)
         return false;
 
-    TIM_TypeDef *tim = config.tim->Instance;
+    TIM_TypeDef *tim  = config.tim->Instance;
+    const bool update = (config.request == DmaRequest::Update);
 
-    const uint8_t dma_ch = LookupDmaChannel(tim, config.channel);
+    const uint8_t dma_ch = update ? LookupUpdateDmaChannel(tim) : LookupDmaChannel(tim, config.channel);
     if (dma_ch == 0U)
         return false;
     dma_index = static_cast<uint8_t>(dma_ch - 1U);
@@ -99,9 +114,11 @@ bool Ws2812Strip::Init()
     const uint32_t slot_ns = static_cast<uint32_t>(config.bit_ns) * kBitsPerLed;
     reset_leds = static_cast<uint16_t>((static_cast<uint32_t>(config.reset_us) * 1000U + slot_ns - 1U) / slot_ns + 1U);
 
-    // Timer: 800 kHz period, output low, CCR preload so DMA writes land on the next bit
+    // Timer: 800 kHz period, output low, CCR preload so DMA writes land on the next bit.
+    // An update request fires at the start of every period, a CC request at the compare match;
+    // either way the value written becomes active at the next update event.
     const uint32_t ch = config.channel / 4U;
-    cc_dma_bit        = TIM_DIER_CC1DE << ch;
+    cc_dma_bit        = update ? TIM_DIER_UDE : (TIM_DIER_CC1DE << ch);
     __HAL_TIM_SET_AUTORELOAD(config.tim, period - 1U);
     __HAL_TIM_SET_COMPARE(config.tim, config.channel, 0U);
     volatile uint32_t *ccmr = (ch < 2U) ? &tim->CCMR1 : &tim->CCMR2;
@@ -152,23 +169,40 @@ bool Ws2812Strip::Show()
 {
     if (config.pixels == nullptr)
         return false;
-    return Start(nullptr);
+    return Start(nullptr, 3U);
 }
 
 bool Ws2812Strip::ShowRaw(const uint8_t *wire)
 {
     if (wire == nullptr)
         return false;
-    return Start(wire);
+    return Start(wire, 3U);
 }
 
-bool Ws2812Strip::Start(const uint8_t *wire)
+bool Ws2812Strip::ShowSolid(Rgb color)
+{
+    if (!ready || busy)
+        return false;  // solid[] may still be on the wire
+
+    const uint32_t scale = static_cast<uint32_t>(config.brightness) + 1U;
+    const uint8_t r      = static_cast<uint8_t>((color.r * scale) >> 8);
+    const uint8_t g      = static_cast<uint8_t>((color.g * scale) >> 8);
+    const uint8_t b      = static_cast<uint8_t>((color.b * scale) >> 8);
+    const bool grb       = (config.order == ColorOrder::GRB);
+    solid[0]             = grb ? g : r;
+    solid[1]             = grb ? r : g;
+    solid[2]             = b;
+    return Start(solid, 0U);
+}
+
+bool Ws2812Strip::Start(const uint8_t *wire, uint8_t step)
 {
     if (!ready || busy)
         return false;
 
     busy      = true;
     raw       = wire;
+    raw_step  = step;
     sent_leds = 0U;
     EncodeHalf(&buffer[0], 0U);
     EncodeHalf(&buffer[kHalfLen], kLedsPerHalf);
@@ -176,8 +210,19 @@ bool Ws2812Strip::Start(const uint8_t *wire)
     DMA1->IFCR = DMA_IFCR_CGIF1 << (4U * dma_index);
     dma->CNDTR = kBufLen;
     dma->CCR |= DMA_CCR_EN;
-    config.tim->Instance->DIER |= cc_dma_bit;
+    SetDmaRequest(true);
     return true;
+}
+
+void Ws2812Strip::SetDmaRequest(bool enable)
+{
+    // TIMx->DIER is shared by every string on the timer, and Start() / Stop() run in different
+    // contexts (task, this DMA IRQ, other IRQs that start frames): read-modify-write with IRQs masked.
+    volatile uint32_t &dier = config.tim->Instance->DIER;
+    const uint32_t primask  = __get_PRIMASK();
+    __disable_irq();
+    dier = enable ? (dier | cc_dma_bit) : (dier & ~cc_dma_bit);
+    __set_PRIMASK(primask);
 }
 
 void Ws2812Strip::ShowBlocking()
@@ -197,6 +242,7 @@ WS2812_HOT void Ws2812Strip::EncodeHalf(uint8_t *dst, uint32_t first_led)
 {
     const uint32_t count = config.count;
     const uint32_t scale = static_cast<uint32_t>(config.brightness) + 1U;
+    const uint32_t step  = raw_step;
     const bool grb       = (config.order == ColorOrder::GRB);
     const uint8_t d0     = duty[0];
     const uint8_t d1     = duty[1];
@@ -215,7 +261,7 @@ WS2812_HOT void Ws2812Strip::EncodeHalf(uint8_t *dst, uint32_t first_led)
         uint32_t word = 0U;
         if (raw != nullptr)
         {
-            const uint8_t *p = &raw[led * 3U];
+            const uint8_t *p = &raw[led * step];
             word             = (static_cast<uint32_t>(p[0]) << 16) | (static_cast<uint32_t>(p[1]) << 8) | p[2];
         }
         else
@@ -238,7 +284,7 @@ WS2812_HOT void Ws2812Strip::EncodeHalf(uint8_t *dst, uint32_t first_led)
 
 void Ws2812Strip::Stop()
 {
-    config.tim->Instance->DIER &= ~cc_dma_bit;
+    SetDmaRequest(false);
     dma->CCR &= ~DMA_CCR_EN;
     __HAL_TIM_SET_COMPARE(config.tim, config.channel, 0U);
     busy = false;

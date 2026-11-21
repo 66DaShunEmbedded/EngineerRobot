@@ -35,19 +35,23 @@ void M3508::update()
         return;
     }
 
-    static int16_t count      = 0;
-    static int16_t last_angle = feedback_.angle_;
-    if ((int16_t)feedback_.angle_ - last_angle > 7000)
+    if (!angle_valid_)
     {
-        count--;
+        last_angle_  = (int16_t)feedback_.angle_;
+        angle_valid_ = true;
     }
-    else if ((int16_t)feedback_.angle_ - last_angle < -7000)
+    if ((int16_t)feedback_.angle_ - last_angle_ > 7000)
     {
-        count++;
+        turn_count_--;
     }
-    last_angle = (int16_t)feedback_.angle_;
+    else if ((int16_t)feedback_.angle_ - last_angle_ < -7000)
+    {
+        turn_count_++;
+    }
+    last_angle_ = (int16_t)feedback_.angle_;
 
-    acc_posit_ = ((int16_t)feedback_.angle_ + 8192.0f * count) / (8192.0f * REDUCTION_RATIO) * 2 * (float)M_PI;
+    acc_posit_ =
+        ((int16_t)feedback_.angle_ + 8192.0f * turn_count_) / (8192.0f * REDUCTION_RATIO) * 2 * (float)M_PI;
 
     float temp_posit = acc_posit_;
     while (temp_posit > (float)M_PI)

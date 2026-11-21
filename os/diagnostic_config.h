@@ -15,8 +15,11 @@
 #endif
 
 /* User configuration. */
-/* Set to 1 to compile and enable SEGGER SystemView, or 0 to remove it. */
-#define RM_ENABLE_SYSTEMVIEW 1
+/* Set to 1 to compile and enable SEGGER SystemView, or 0 to remove it.
+ * Off by default: its RTT buffers take ~4 KB of the 20 KB RAM, which the Pi link stream buffer needs.
+ * Per-task CPU / stack use is reported to the Raspberry Pi instead (TASKS message, web page).
+ * To trace, shrink SEGGER_SYSVIEW_RTT_BUFFER_SIZE / BUFFER_SIZE_UP or PL_PACKET_MAX first. */
+#define RM_ENABLE_SYSTEMVIEW 0
 
 /* Set to 1 to enable RM_DEBUG_BREAK() and RM_DEBUG_ASSERT(), or 0 to compile them out. */
 #define RM_ENABLE_DEBUG_BREAK 1

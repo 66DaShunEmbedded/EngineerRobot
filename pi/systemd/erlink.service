@@ -1,0 +1,18 @@
+# systemd user unit, installed by install.sh (@DIR@ = install folder) to ~/.config/systemd/user/
+[Unit]
+Description=Engineer robot Pi link: MCU media stream, LED strip, debug API
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=@DIR@
+ExecStart=/usr/bin/python3 -u -m erlink
+Restart=always
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+# SIGTERM: the daemon ends the stream cleanly (MCU blanks the matrix, stops the audio)
+KillSignal=SIGTERM
+TimeoutStopSec=5
+
+[Install]
+WantedBy=default.target

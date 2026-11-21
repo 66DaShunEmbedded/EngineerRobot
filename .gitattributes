@@ -1,0 +1,4 @@
+# The Raspberry Pi code runs on Linux: keep LF line endings on every checkout (scripts break with CRLF)
+pi/** text=auto eol=lf
+*.sh text eol=lf
+*.service text eol=lf

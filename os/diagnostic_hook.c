@@ -65,6 +65,24 @@ void __cxa_pure_virtual(void)
     HaltSystem();
 }
 
+int __aeabi_atexit(void *object, void (*destructor)(void *), void *dso_handle)
+{
+    /* Global C++ objects register their destructors here. The firmware never exits, so they are never
+     * run: not registering them keeps newlib's exit / stdio / malloc machinery (~0.9 KB RAM) out. */
+    (void)object;
+    (void)destructor;
+    (void)dso_handle;
+    return 0;
+}
+
+void exit(int status)
+{
+    /* Referenced by newlib's crt0 only (Reset_Handler calls main, which never returns). The library
+     * version would link newlib's stdio exit handling (FILE table, ~0.4 KB RAM). */
+    (void)status;
+    HaltSystem();
+}
+
 _Noreturn void AssertFailed(const char *file, uint32_t line)
 {
     g_assert_info.file = file;

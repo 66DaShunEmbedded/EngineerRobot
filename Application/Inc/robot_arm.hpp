@@ -19,6 +19,8 @@ class RobotArmController
     void releases() { catching = false; }
 
     bool setAttitudes(uint8_t index);
+    /** Preset attitude selected last (0..4), for Debug::Watch (Pi telemetry) */
+    const uint8_t *attitudeIndexPtr() const { return &current_attitude_index; }
 
     bool handResetZero();
     float roll_bias = 2.03f;

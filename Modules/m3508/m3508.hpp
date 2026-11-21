@@ -15,6 +15,10 @@ class M3508 : public Hardware::Motor
 {
    private:
     Control::Pid pid_{4.8, 2, 0, 10000, 10000, 0.001};
+    // Multi-turn tracking, per motor (was function-static: all M3508s shared one counter)
+    int16_t turn_count_ = 0;
+    int16_t last_angle_ = 0;
+    bool angle_valid_   = false;
 
    public:
     void send();

@@ -76,6 +76,8 @@ class Motor
     virtual bool receiveFrame(const CAN_RxHeaderTypeDef &header, const uint8_t data[8]);
     void updateConnectStatus();
     bool isConnected() const { return isConnected_; }
+    /** The connection flag itself, for Debug::Watch (Pi telemetry) */
+    const bool *isConnectedPtr() const { return &isConnected_; }
     virtual void update() = 0;
 };
 

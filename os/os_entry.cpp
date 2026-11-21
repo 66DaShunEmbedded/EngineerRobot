@@ -15,6 +15,22 @@ constexpr uint32_t kHighestPriority = 0U;
 
 void StartApplication();
 
+/* Dynamic allocation is not allowed (README), so delete is never called. Classes with a virtual destructor
+ * still reference it (deleting destructor): defining it here keeps newlib's free() / malloc() and their
+ * heap out of the image. */
+void operator delete(void *ptr) noexcept
+{
+    (void)ptr;
+    configASSERT(false);
+}
+
+void operator delete(void *ptr, size_t size) noexcept
+{
+    (void)ptr;
+    (void)size;
+    configASSERT(false);
+}
+
 extern "C"
 {
     void StartRtos()
@@ -50,6 +66,7 @@ extern "C"
         *idle_task_stack_size   = static_cast<uint32_t>(configMINIMAL_STACK_SIZE);
     }
 
+#if (configUSE_TIMERS == 1)
     /*
       vApplicationGetTimerTaskMemory gets called when configSUPPORT_STATIC_ALLOCATION
       equals to 1 and is required for static memory allocation support.
@@ -66,5 +83,6 @@ extern "C"
         *timer_task_stack_buffer = timer_stack;
         *timer_task_stack_size   = static_cast<uint32_t>(configTIMER_TASK_STACK_DEPTH);
     }
+#endif
 #endif
 }

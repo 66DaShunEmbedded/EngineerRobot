@@ -1,0 +1,18 @@
+{
+  "_comment": "Copy to config.json on the Pi (next to install.sh) and keep only what you change. All keys and defaults: erlink/config.py",
+  "serial": {"port": "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0"},
+  "stream": {"fps": 30},
+  "matrix": {"brightness": 0.04, "max_brightness": 0.3, "current_limit_a": 4.0, "rotate": 0},
+  "scene": {"type": "text", "text": "ENGINEER", "color": "#00c8ff", "speed": 20},
+  "startup": {"sound": "sounds/startup.wav", "volume": 1.0, "on_boot": true, "on_power": true},
+  "strip": {
+    "enabled": true,
+    "brightness": 60,
+    "segments": [
+      {"start": 0, "count": 50, "mode": "breathe", "color": "#ff2000", "speed": 48, "param": 30},
+      {"start": 50, "count": 50, "mode": "chase", "color": "#00ffff", "color2": "#000008", "speed": 96, "param": 10}
+    ]
+  },
+  "debug": {"period_ms": 100},
+  "api": {"host": "0.0.0.0", "port": 8765}
+}

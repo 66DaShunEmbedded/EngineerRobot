@@ -1,0 +1,4 @@
+# Raspberry Pi OS / Debian: sudo apt install python3-serial python3-numpy python3-pil ffmpeg
+pyserial>=3.5
+numpy>=1.21
+Pillow>=9.0  # text / image scenes on the matrix (optional)

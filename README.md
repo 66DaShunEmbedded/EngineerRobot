@@ -73,6 +73,47 @@ the motor and repeatedly sends the configured MIT target without an automatic
 timeout or disable. Secure the mechanism and use appropriate safety measures
 before enabling any motor test.
 
+## Raspberry Pi link (display, speaker, LED strip, debug)
+
+The `pilink` task (`Application/Src/pi_task.cpp`) connects the robot to the Raspberry Pi over the one USB
+cable (CH340 on USART2, 2 Mbaud). The Pi renders and streams; the MCU only moves bytes with DMA:
+
+* WS2812 matrix 32×16 (PA1): frames from the Pi, shown as they are (`ShowRaw`).
+* Buzzer / speaker (PB8, TIM4_CH3 PWM): 36 kHz 8-bit audio from the Pi. A startup sound plays at every MCU boot.
+* LED strip around the car (PA0, 100 LEDs): effects rendered on the MCU (`strip_effects.cpp`), configured by the Pi.
+* Input voltage (PA4, `Modules/power_monitor`): state, voltage and events reported to the Pi.
+* Debug channel for the web page (`Modules/debug`): `Debug::Watch("name", &var)` streams a variable,
+  `Debug::Log(...)` sends a log line, task stacks and CPU use are reported every 2 s.
+
+Wire protocol: `Modules/pi_link/pi_link_protocol.h`, mirrored in `pi/erlink/protocol.py`. Pi software, API and
+deployment: [`pi/README.md`](pi/README.md).
+
+Hardware resources (all programmed by the drivers, CubeMX knows only the peripherals):
+
+| Resource | Use | IRQ priority |
+|---|---|---|
+| DMA1_Channel1 (TIM4_CH1 request) | audio samples → TIM4_CCR3 (PB8) | 0 (restart within one 28 µs sample) |
+| DMA1_Channel2 (TIM2_UP request) | WS2812 matrix → TIM2_CCR2 (PA1) | 1 (refill within 120 µs) |
+| DMA1_Channel5 (TIM2_CH1 request) | WS2812 strip → TIM2_CCR1 (PA0) | 1 |
+| DMA1_Channel6 / 7 | USART2 RX / TX (Pi) | 6 |
+| USART2 IRQ | pended by software only (stream credit) | 6 |
+| SysTick | + one PA4 ADC conversion per ms | 15 |
+
+Do not start the CubeMX DMA of USART1_RX (Channel 5) or I2C1_RX (Channel 7). None of the IRQs above calls FreeRTOS;
+priorities 0 / 1 are above `configMAX_SYSCALL_INTERRUPT_PRIORITY` on purpose (hard deadlines).
+
+System changes made for it:
+
+* **72 MHz** core clock (was 36 MHz: AHB /2). USART2 needs PCLK1 = 36 MHz for 2 Mbaud, and the F103 gets twice the
+  CPU. CAN keeps 1 Mbps and its sample point (prescaler 1 → 2), ADC clock 12 MHz (/6). All in the `.ioc` too.
+* **RAM**: the 5.5 KB A/B stream buffer fits because SEGGER SystemView is off (`os/diagnostic_config.h`,
+  ~4 KB), the FreeRTOS timer task is off (`configUSE_TIMERS 0`, no software timers were used, ~1.3 KB), there is no
+  heap (dynamic allocation is not allowed anyway; `exit` / `operator delete` / `__aeabi_atexit` are stubbed so newlib's
+  stdio and malloc stay out), and the matrix has no pixel buffer (Adafruit GFX is excluded from the build).
+  RAM use: 94 %. The TASKS telemetry on the web page shows every task's minimum free stack: most 1 KB stacks can
+  probably shrink, which is where the next RAM comes from.
+* Per-task CPU time: `configGENERATE_RUN_TIME_STATS` on the DWT cycle counter.
+
 ## Code Style
 
 Use the repository's [`.clang-format`](.clang-format) configuration to format and keep user-owned code consistent.

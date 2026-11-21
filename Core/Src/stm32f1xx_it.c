@@ -24,6 +24,8 @@
 /* USER CODE BEGIN Includes */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "pi_link/pi_link_irq.h"
+#include "power_monitor/power_monitor_irq.h"
 #include "ws2812/ws2812_irq.h"
 /* USER CODE END Includes */
 
@@ -181,6 +183,9 @@ void SysTick_Handler(void)
         xPortSysTickHandler();
     }
 
+    /* Input voltage on PA4, one ADC conversion per ms (Modules/power_monitor) */
+    PowerMonitor_Tick();
+
   /* USER CODE END SysTick_IRQn 1 */
 }
 
@@ -241,8 +246,8 @@ void DMA1_Channel5_IRQHandler(void)
 void DMA1_Channel7_IRQHandler(void)
 {
   /* USER CODE BEGIN DMA1_Channel7_IRQn 0 */
-  /* DMA1_Channel7 is owned by the WS2812 driver (TIM2_CH2), I2C1_RX DMA is unused */
-  Ws2812_DmaIrqHandler(7U);
+  /* DMA1_Channel7 is USART2_TX of the Pi link (Modules/pi_link), I2C1_RX DMA is unused */
+  PiLink_TxDmaIrq();
   return;
   /* USER CODE END DMA1_Channel7_IRQn 0 */
   HAL_DMA_IRQHandler(&hdma_i2c1_rx);
@@ -355,7 +360,9 @@ void USART1_IRQHandler(void)
 void USART2_IRQHandler(void)
 {
   /* USER CODE BEGIN USART2_IRQn 0 */
-
+  /* USART2 belongs to the Pi link: RX / TX by DMA, the IRQ is only pended by software (credit) */
+  PiLink_UartIrq();
+  return;
   /* USER CODE END USART2_IRQn 0 */
   HAL_UART_IRQHandler(&huart2);
   /* USER CODE BEGIN USART2_IRQn 1 */
@@ -378,5 +385,25 @@ void USART3_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
+
+/* DMA channels that CubeMX does not know about (the drivers program them directly) */
+
+/** DMA1_Channel1: PWM audio on PB8 (TIM4_CH1 request writes TIM4_CCR3), Pi link */
+void DMA1_Channel1_IRQHandler(void)
+{
+  PiLink_AudioDmaIrq();
+}
+
+/** DMA1_Channel2: WS2812 matrix on PA1 (TIM2_UP request writes TIM2_CCR2) */
+void DMA1_Channel2_IRQHandler(void)
+{
+  Ws2812_DmaIrqHandler(2U);
+}
+
+/** DMA1_Channel6: USART2_RX, Pi link */
+void DMA1_Channel6_IRQHandler(void)
+{
+  PiLink_RxDmaIrq();
+}
 
 /* USER CODE END 1 */
