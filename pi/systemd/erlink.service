@@ -1,6 +1,6 @@
 # systemd user unit, installed by install.sh (@DIR@ = install folder) to ~/.config/systemd/user/
 [Unit]
-Description=Engineer robot Pi link: MCU media stream, LED strip, debug API
+Description=Engineer robot Pi link: MCU media stream, LED strip, camera, dashboard and API
 StartLimitIntervalSec=0
 
 [Service]

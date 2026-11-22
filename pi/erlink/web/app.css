@@ -1,0 +1,79 @@
+/* Shared look of the dashboard pages. Colors come from the competition field (rule book drawings):
+   floor gray, charcoal foam fences, 40 mm team tapes (red / blue), the yellow tape of the central
+   island, dark ores with silver / gold stripes. Tape-colored rules mark ownership, never decoration. */
+:root {
+  /* DIN for Latin and digits; Chinese falls through to the system's UI font */
+  --font: Bahnschrift, "DIN Alternate", "DIN Next", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow",
+    "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC",
+    system-ui, sans-serif;
+  --floor: #c4c6c9;     /* field floor */
+  --board: #ecedef;     /* panel */
+  --board-2: #dfe1e4;   /* inset */
+  --rule: #b7babf;      /* hairline on panels */
+  --fence: #2c2d30;     /* foam fence */
+  --fence-2: #3b3d41;
+  --fence-3: #55585e;
+  --ink: #1c1d1f;
+  --ink-2: #474a4f;
+  --ink-3: #686c73;
+  --paper: #f7f7f6;     /* text on the fence */
+  --paper-2: #b8bbc0;
+  --red: #c8161d;
+  --red-soft: #f3d4d5;
+  --blue: #1e40c8;
+  --blue-soft: #d5dcf5;
+  --yellow: #e2c832;    /* central island tape */
+  --gold: #d9a900;
+  --silver: #a9b0b7;
+  --ore: #3a3c40;
+  --good: #0ca30c;
+  --warning: #fab219;
+  --serious: #ec835a;
+  --critical: #d03b3b;
+  --tape: 6px;
+  --r: 3px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 15px/1.4 var(--font); color: var(--ink); background: var(--floor); }
+button, input, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* numbers */
+.num { font-variation-settings: "wdth" 75; font-stretch: condensed; font-weight: 600; letter-spacing: .01em; }
+.tab { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-3); }
+
+/* controls */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 4px 12px;
+  border: 1px solid var(--rule); border-radius: var(--r); background: #fff; cursor: pointer; white-space: nowrap;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.btn:hover { border-color: var(--ink-3); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.btn.small { min-height: 28px; padding: 2px 8px; font-size: 13px; }
+.btn.danger { color: var(--critical); }
+:focus-visible { outline: 3px solid #4a8bff; outline-offset: 2px; }
+input[type=text], input[type=number], select, textarea { background: #fff; border: 1px solid var(--rule); border-radius: var(--r);
+  padding: 5px 8px; min-height: 34px; }
+textarea { width: 100%; font-size: 13px; }
+label.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
+input[type=range] { accent-color: var(--ink); }
+
+/* status dots: color + word, never color alone */
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--fence-3); vertical-align: 1px; }
+.dot.good { background: var(--good); } .dot.warning { background: var(--warning); }
+.dot.critical { background: var(--critical); } .dot.serious { background: var(--serious); }
+
+/* toast */
+#toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column;
+  gap: 6px; align-items: center; pointer-events: none; }
+#toast div { background: var(--fence); color: var(--paper); padding: 8px 14px; border-radius: var(--r); border-left: 6px solid var(--critical);
+  max-width: min(640px, 92vw); box-shadow: 0 4px 18px rgba(0, 0, 0, .25); }
+#toast div.ok { border-left-color: var(--good); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

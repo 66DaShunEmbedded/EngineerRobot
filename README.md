@@ -86,6 +86,10 @@ cable (CH340 on USART2, 2 Mbaud). The Pi renders and streams; the MCU only moves
 * Debug channel for the web page (`Modules/debug`): `Debug::Watch("name", &var)` streams a variable,
   `Debug::Log(...)` sends a log line, task stacks and CPU use are reported every 2 s.
 
+On the Pi side only (no firmware involved): the dashboard at `http://10.42.0.1:8765/` with an operator page
+(USB camera on the Pi, clamp, arm, match clock and score) and a monitor page (score calculator for the
+competition rules, robot health, statistics), and the clamp state drawn in the display's top-left corner.
+
 Wire protocol: `Modules/pi_link/pi_link_protocol.h`, mirrored in `pi/erlink/protocol.py`. Pi software, API and
 deployment: [`pi/README.md`](pi/README.md).
 

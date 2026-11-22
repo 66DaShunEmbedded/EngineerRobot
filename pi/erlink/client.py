@@ -9,7 +9,10 @@ Small client for the erlink HTTP API, for the website backend (stdlib only).
     c.show_text("ENGINEER", color="#00ffff")                  # stays (idle content)
     c.show_text("ORE +1", color="rainbow", duration_s=3)      # temporary, then back to what was shown
     c.play("intro.mp4")
-    for kind, data in c.events():      # live: status / vars / robot / log / event / tasks
+    c.score_event("red", "exchange", ore="silver", level=3, bonus="upgrade")   # score calculator
+    c.score()["teams"]["red"]["total"]
+    open("cam.jpg", "wb").write(c.camera_snapshot())
+    for kind, data in c.events():      # live: status / vars / robot / log / event / tasks / score
         ...
 """
 
@@ -112,10 +115,83 @@ class Client:
     def sound(self, source="startup", volume=1.0):
         return self._call("POST", "/api/sound", {"source": source, "volume": volume})
 
+    def set_clamp_indicator(self, enabled):
+        """Clamp state square in the top-left corner of the display"""
+        return self._call("PUT", "/api/matrix", {"clamp_indicator": bool(enabled)})
+
+    def show_score(self, seconds=None):
+        """Score on the display: for `seconds` (temporary), or as the idle content"""
+        scene = {"type": "score", **({"duration_s": seconds} if seconds else {})}
+        return self.set_scene(scene)
+
+    # ---- camera ----
+    def camera(self):
+        return self._call("GET", "/api/camera")
+
+    def camera_devices(self):
+        """USB cameras on the Pi: path, name, formats with sizes and frame rates; which one 'auto' takes"""
+        return self._call("GET", "/api/camera/devices")
+
+    def set_camera(self, **settings):
+        """enabled, device, width, height, fps, format, quality, rotate, flip"""
+        return self._call("PUT", "/api/camera", settings)
+
+    def camera_snapshot(self):
+        """JPEG bytes of the current camera picture"""
+        with urllib.request.urlopen(f"{self.base}/api/camera/snapshot.jpg", timeout=self.timeout) as r:
+            return r.read()
+
+    # ---- microphone ----
+    def mic(self):
+        return self._call("GET", "/api/mic")
+
+    def mic_devices(self):
+        """Microphones on the Pi (ALSA capture devices); which one 'auto' takes, which belongs to the camera"""
+        return self._call("GET", "/api/mic/devices")
+
+    def set_mic(self, **settings):
+        """enabled, device ('auto', 'plughw:CARD=BRIO,DEV=0', 'test'), rate (8000 / 16000 / 24000 / 32000 / 48000)"""
+        return self._call("PUT", "/api/mic", settings)
+
+    # ---- match score ----
+    def score(self):
+        return self._call("GET", "/api/score")
+
+    def score_rules(self):
+        return self._call("GET", "/api/score/rules")
+
+    def score_event(self, team, kind, **fields):
+        """kind: exchange (ore, level, bonus) / vision (task) / ar_task (level) / zone (open) / ball /
+        penalty (type, seconds) / adjust (points, note) / gold_lost (team None)"""
+        return self._call("POST", "/api/score/event", {"team": team, "kind": kind, **fields})
+
+    def score_undo(self, event_id=None, team=None):
+        return self._call("POST", "/api/score/undo", {"id": event_id, "team": team})
+
+    def score_setup(self, red=None, blue=None, us=None, label=None):
+        body = {"teams": {k: v for k, v in (("red", red), ("blue", blue)) if v is not None}}
+        if us is not None:
+            body["us"] = us or None
+        if label is not None:
+            body["label"] = label
+        return self._call("PUT", "/api/score/setup", body)
+
+    def score_clock(self, action, value=None):
+        """start / pause / toggle / reset / set (value = elapsed s) / nudge (value = +-s)"""
+        return self._call("POST", "/api/score/clock", {"action": action, "value": value})
+
+    def end_round(self, winner=None):
+        return self._call("POST", "/api/score/round", {"action": "end", "winner": winner})
+
+    def new_match(self):
+        return self._call("POST", "/api/score/round", {"action": "new_match"})
+
     # ---- live ----
-    def events(self):
-        """Generator of (kind, data) from the server-sent event stream (blocks; run it in a thread)"""
-        req = urllib.request.Request(self.base + "/api/events")
+    def events(self, topics=None):
+        """Generator of (kind, data) from the server-sent event stream (blocks; run it in a thread).
+        topics: e.g. ["robot", "score"] to receive only those"""
+        query = "?topics=" + ",".join(topics) if topics else ""
+        req = urllib.request.Request(self.base + "/api/events" + query)
         with urllib.request.urlopen(req, timeout=None) as r:
             kind, data = None, []
             for raw in r:

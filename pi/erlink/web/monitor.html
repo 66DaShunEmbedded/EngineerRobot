@@ -1,0 +1,1307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2c2d30">
+<title>Monitor · ER</title>
+<link rel="stylesheet" href="/app.css">
+<style>
+  header.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: stretch; gap: 18px; height: 50px; padding: 0 16px;
+    background: var(--fence); color: var(--paper); }
+  .brand { display: flex; align-items: center; font-weight: 600; font-size: 17px; white-space: nowrap; }
+  nav.tabs { display: flex; }
+  nav.tabs a { display: flex; align-items: center; padding: 0 14px; color: var(--paper-2); text-decoration: none; font-size: 16px;
+    border-bottom: 4px solid transparent; border-top: 4px solid transparent; white-space: nowrap; }
+  nav.tabs a:hover { color: var(--paper); }
+  nav.tabs a[aria-current=page] { color: #fff; border-bottom-color: var(--paper); }
+  .pills { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--paper-2); white-space: nowrap; }
+  .pills span { display: inline-flex; align-items: center; gap: 6px; }
+  .lang { align-self: center; display: inline-flex; border: 1px solid var(--fence-3); border-radius: var(--r); overflow: hidden; }
+  .lang button { background: none; border: 0; color: var(--paper-2); padding: 4px 9px; cursor: pointer; font-size: 14px; }
+  .lang button.on { background: var(--paper); color: var(--ink); }
+  a.op { align-self: center; color: var(--paper); border: 1px solid var(--fence-3); padding: 5px 10px; border-radius: var(--r); text-decoration: none; white-space: nowrap; }
+  main { padding: 12px 14px 40px; max-width: 1720px; margin: 0 auto; }
+  .panel { background: var(--board); border-radius: var(--r); padding: 12px 14px; min-width: 0; }
+  .panel h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
+  .panel h3 .ico { width: 24px; height: 24px; }
+  .panel h3 small { margin-left: auto; font-weight: 400; color: var(--ink-3); font-size: 13px; text-align: right; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+  .grid { display: grid; gap: 12px; }
+  .ico { width: 24px; height: 24px; flex: none; vertical-align: middle; }
+  .ico.small { width: 18px; height: 18px; }
+
+  /* ---- scoreboard (the hero of this page) ---- */
+  .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; background: var(--fence); color: var(--paper); border-radius: var(--r); overflow: hidden; }
+  .sb-team { display: flex; flex-direction: column; justify-content: center; padding: 10px 22px; min-width: 0; }
+  .sb-team.red { border-left: 12px solid var(--red); }
+  .sb-team.blue { border-right: 12px solid var(--blue); align-items: flex-end; text-align: right; }
+  .sb-name { font-size: 19px; color: var(--paper-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .sb-name .us { font-size: 12px; border: 1px solid var(--paper-2); border-radius: 2px; padding: 0 5px; margin: 0 6px; vertical-align: 2px; color: var(--paper); }
+  .sb-total { font-size: 84px; line-height: .95; color: #fff; }
+  .sb-team:not(.lead) .sb-total { color: var(--paper-2); }
+  .sb-split { font-size: 14px; color: var(--paper-2); }
+  .sb-split b { color: var(--paper); font-weight: 600; }
+  .sb-clock { background: #232427; text-align: center; padding: 10px 22px; min-width: 330px; }
+  .sb-time { font-size: 64px; line-height: 1; color: #fff; }
+  .sb-phase { font-size: 15px; color: var(--paper-2); min-height: 21px; }
+  .sb-phase b { color: var(--paper); font-weight: 600; }
+  .sb-clock.warn .sb-phase b { color: var(--warning); }
+  .bars { display: flex; gap: 2px; height: 6px; margin: 6px 0 8px; }
+  .bars i { display: block; height: 100%; background: var(--fence-3); position: relative; overflow: hidden; }
+  .bars i b { position: absolute; inset: 0 auto 0 0; background: var(--paper-2); }
+  .sb-ctl { display: flex; gap: 6px; justify-content: center; }
+  .sb-ctl .btn { background: var(--fence-2); border-color: var(--fence-3); color: var(--paper); min-width: 52px; }
+  .sb-ctl .btn.go { min-width: 110px; background: var(--paper); color: var(--ink); font-weight: 600; }
+
+  /* ---- team boards ---- */
+  .match-grid { display: grid; grid-template-columns: 1fr minmax(270px, 310px) 1fr; gap: 12px; margin-top: 12px; align-items: start; }
+  .board { border-top: var(--tape) solid var(--ink); }
+  .board.red { border-top-color: var(--red); } .board.blue { border-top-color: var(--blue); }
+  .board section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
+  table.keypad { width: calc(100% + 8px); border-collapse: separate; border-spacing: 4px; margin: -4px -4px 0; }
+  .keypad th { text-align: left; font-weight: 400; font-size: 14px; color: var(--ink-2); white-space: nowrap; padding-right: 4px; }
+  .keypad th span { display: inline-flex; align-items: center; gap: 5px; }
+  .keypad thead th { text-align: center; font-size: 13px; color: var(--ink-3); padding: 0; }
+  .keypad td { width: 22%; }
+  .kp { width: 100%; height: 46px; font-size: 22px; position: relative; padding: 0; }
+  .count { position: absolute; top: 2px; right: 3px; font-size: 12px; line-height: 17px; padding: 0 5px; border-radius: 9px;
+    background: var(--ink); color: #fff; font-variation-settings: normal; font-stretch: normal; }
+  .hit { animation: hit .4s ease-out; }
+  @keyframes hit { from { background: var(--ink); color: #fff; } }
+  .tally { display: flex; flex-wrap: wrap; gap: 3px; min-height: 30px; align-items: flex-end; margin-top: 8px; }
+  .tally span { display: inline-flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--ink-3); line-height: 1; }
+  .tally .ico { width: 22px; height: 22px; }
+  .tally em { font-style: normal; }
+  .opt { display: grid; grid-template-columns: 30px 1fr; gap: 4px 8px; align-items: center; margin: 6px 0; }
+  .opt > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .opt .btn { min-height: 38px; }
+  .opt .lbl { font-size: 14px; color: var(--ink-2); grid-column: 2; margin-bottom: -2px; }
+  .btn .pts { font-weight: 600; }
+  .btn.void { text-decoration: line-through; }
+  .note { font-size: 13px; color: var(--ink-3); }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper b { font-size: 26px; min-width: 28px; text-align: center; }
+  .pens { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
+  .pens .btn { justify-content: space-between; position: relative; min-height: 40px; white-space: normal; text-align: left; line-height: 1.15; }
+  .pens .btn small { display: block; font-size: 12px; color: var(--ink-3); }
+  .pens .btn .count { top: -7px; right: -5px; }
+  .pens .secs { display: flex; gap: 4px; align-items: center; grid-column: span 2; }
+  .pens .secs .btn { flex: 1; }
+  .pens .secs label { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--ink-2); }
+  .pens input { width: 58px; min-height: 38px; padding: 2px 6px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .chip { font-size: 12px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--rule); color: var(--ink-3); }
+  .chip.yes { border-color: var(--good); color: #075f07; background: #e2f2e2; }
+
+  /* ---- center column ---- */
+  .center { display: grid; gap: 12px; }
+  .island { border: var(--tape) solid var(--yellow); }
+  .golds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 8px; }
+  .gold { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 12px; color: var(--ink-3); padding: 4px 0 2px; border-bottom: 4px solid transparent; }
+  .gold .ico { width: 40px; height: 40px; }
+  .gold.red { border-bottom-color: var(--red); } .gold.blue { border-bottom-color: var(--blue); }
+  .gold.used .ico, .gold.lost .ico { opacity: .35; }
+  .history { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .history td { padding: 3px 4px; border-bottom: 1px solid var(--rule); }
+  .history td.r { text-align: right; }
+  .setup label { display: block; font-size: 13px; color: var(--ink-3); margin-top: 6px; }
+  .setup input[type=text] { width: 100%; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 6px 12px; cursor: pointer; border-right: 1px solid var(--rule); }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .seg button.on.red { background: var(--red); } .seg button.on.blue { background: var(--blue); }
+
+  /* ---- log ---- */
+  .log { margin-top: 12px; }
+  .entries { max-height: 340px; overflow: auto; }
+  .entry { display: grid; grid-template-columns: 52px 8px 28px 1fr auto 34px; gap: 8px; align-items: center; padding: 4px 2px; border-bottom: 1px solid var(--rule); font-size: 15px; }
+  .entry .tape { width: 8px; height: 26px; background: var(--yellow); }
+  .entry .tape.red { background: var(--red); } .entry .tape.blue { background: var(--blue); }
+  .entry .ico { width: 24px; height: 24px; }
+  .entry .pts { font-size: 18px; text-align: right; min-width: 44px; }
+  .entry .x { border: 0; background: none; cursor: pointer; color: var(--ink-3); font-size: 20px; line-height: 1; }
+  .entry .x:hover { color: var(--critical); }
+
+  /* ---- data views ---- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .tile .v { font-size: 34px; line-height: 1.1; }
+  .tile .v small { font-size: 16px; color: var(--ink-3); font-weight: 400; }
+  .tile svg.spark { width: 100%; height: 34px; display: block; margin-top: 4px; }
+  table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.data th { text-align: left; font-weight: 600; color: var(--ink-3); font-size: 13px; padding: 3px 6px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  table.data td { padding: 3px 6px; border-bottom: 1px solid var(--rule); }
+  table.data td.r, table.data th.r { text-align: right; }
+  table.data td.r { white-space: nowrap; }
+  .meter { position: relative; height: 8px; background: var(--board-2); border-radius: 4px; overflow: hidden; min-width: 80px; }
+  .meter b { position: absolute; inset: 0 auto 0 0; background: #2a78d6; border-radius: 4px; }
+  .meter b.warning { background: var(--warning); } .meter b.critical { background: var(--critical); }
+  .meter.center b { border-radius: 0; }
+  .meter.center::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--ink-3); }
+  .scroll { max-height: 420px; overflow: auto; }
+  .lines div { font-size: 13px; line-height: 1.35; padding: 2px 0; border-bottom: 1px solid var(--rule); white-space: pre-wrap; word-break: break-word; }
+  .lines .warning { color: #8a5a00; } .lines .error { color: var(--critical); }
+  .lines time { color: var(--ink-3); margin-right: 6px; }
+  .state { display: inline-flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 600; }
+  .state i { width: 16px; height: 16px; border-radius: 3px; background: var(--fence-3); flex: none; }
+  .state.open i { background: var(--good); } .state.closed i { background: #e0352b; }
+  .state.opening i, .state.closing i { background: var(--warning); } .state.offline i { background: var(--critical); }
+  dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 8px 0 0; font-size: 15px; }
+  dl.kv dt { color: var(--ink-3); } dl.kv dd { margin: 0; text-align: right; }
+  .preview { width: 100%; image-rendering: pixelated; background: #000; border-radius: 2px; display: block; }
+  .campre { width: 100%; background: #111; border-radius: 2px; display: block; min-height: 120px; }
+  .form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 10px; align-items: center; margin-top: 8px; }
+  .form > span { font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+  .form .row { margin: 0; min-width: 0; }
+  .form select { min-width: 0; max-width: 100%; }
+  #c-device, #m-device { flex: 1 1 0; width: 0; }
+  #m-lvl { transition: none; background: var(--good); }
+
+  @media (max-width: 1240px) {
+    .match-grid { grid-template-columns: 1fr 1fr; }
+    .center { grid-column: 1 / -1; order: -1; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+  }
+  @media (max-width: 820px) {
+    header.top { height: auto; flex-wrap: wrap; gap: 6px 12px; padding: 6px 10px; }
+    nav.tabs a { padding: 8px 10px; }
+    .pills { margin-left: 0; }
+    .match-grid { grid-template-columns: 1fr; }
+    .scoreboard { grid-template-columns: 1fr 1fr; }
+    .sb-clock { grid-column: 1 / -1; order: -1; min-width: 0; }
+    .sb-total { font-size: 56px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand" data-i18n="brand">ER monitor</div>
+  <nav class="tabs" aria-label="Views">
+    <a href="#match" data-i18n="tab.match">Match</a><a href="#robot" data-i18n="tab.robot">Robot</a>
+    <a href="#system" data-i18n="tab.system">System</a><a href="#outputs" data-i18n="tab.outputs">Display &amp; sound</a>
+  </nav>
+  <div class="pills">
+    <span data-i18n-title="pill.pi.title"><i class="dot" id="p-pi"></i>Pi</span>
+    <span data-i18n-title="pill.robot.title"><i class="dot" id="p-mcu"></i><span id="p-mcu-t">Robot</span></span>
+    <span data-i18n-title="pill.rc.title"><i class="dot" id="p-rc"></i><span data-i18n="pill.rc">Remote</span></span>
+    <span data-i18n-title="pill.cam.title"><i class="dot" id="p-cam"></i><span data-i18n="pill.cam">Camera</span></span>
+  </div>
+  <div class="lang" role="group" data-i18n-aria="lang.title"><button type="button" data-lang="en">EN</button><button type="button" data-lang="zh">中文</button></div>
+  <a class="op" href="/operator" data-i18n="operator">Operator view</a>
+</header>
+
+<main>
+<!-- ============================================================== MATCH -->
+<section id="tab-match" data-tab="match">
+  <div class="scoreboard">
+    <div class="sb-team red" id="sb-red">
+      <div class="sb-name"><span id="sbn-red">Red</span><span class="us" id="sbu-red" data-i18n="us" hidden>us</span></div>
+      <div class="sb-total num" id="sbt-red">0</div>
+      <div class="sb-split" id="sbs-red"></div>
+    </div>
+    <div class="sb-clock" id="sb-clock">
+      <div class="sb-time num tab" id="sb-time">3:50</div>
+      <div class="sb-phase" id="sb-phase"><b>Ready</b></div>
+      <div class="bars" id="sb-bars"></div>
+      <div class="sb-ctl">
+        <button class="btn" type="button" data-clock="nudge" data-v="1" data-i18n="clock.minus" data-i18n-title="clock.minus.title">−1 s</button>
+        <button class="btn go" type="button" id="go">Start</button>
+        <button class="btn" type="button" data-clock="nudge" data-v="-1" data-i18n="clock.plus" data-i18n-title="clock.plus.title">+1 s</button>
+        <button class="btn" type="button" data-clock="reset" data-i18n="clock.reset">Reset</button>
+      </div>
+    </div>
+    <div class="sb-team blue" id="sb-blue">
+      <div class="sb-name"><span class="us" id="sbu-blue" data-i18n="us" hidden>us</span><span id="sbn-blue">Blue</span></div>
+      <div class="sb-total num" id="sbt-blue">0</div>
+      <div class="sb-split" id="sbs-blue"></div>
+    </div>
+  </div>
+
+  <div class="match-grid">
+    <div class="panel board red" id="board-red"></div>
+    <div class="center">
+      <div class="panel island">
+        <h3><span data-i18n="island.title">Central island</span> <small id="gold-left"></small></h3>
+        <div class="golds" id="golds"></div>
+        <button class="btn small" type="button" id="gold-lost" data-i18n="island.lost">A gold ore fell out of the field</button>
+      </div>
+      <div class="panel">
+        <h3><span data-i18n="rounds.title">Rounds</span> <small id="round-no"></small></h3>
+        <table class="history" id="history"></table>
+        <div class="row" id="end-row">
+          <button class="btn" type="button" id="end-round" data-i18n="rounds.end">End round</button>
+          <button class="btn small danger" type="button" id="new-match" data-i18n="rounds.new">New match</button>
+        </div>
+        <div class="row" id="tie-row" hidden>
+          <span class="note" data-i18n="tie.text">Tied: overtime, the first team to score wins.</span>
+          <button class="btn small" type="button" data-winner="red" data-i18n="tie.red">Red won</button>
+          <button class="btn small" type="button" data-winner="blue" data-i18n="tie.blue">Blue won</button>
+          <button class="btn small" type="button" data-winner="draw" data-i18n="tie.draw">Draw</button>
+          <button class="btn small" type="button" data-winner="" data-i18n="tie.cancel">Cancel</button>
+        </div>
+      </div>
+      <div class="panel setup">
+        <h3 data-i18n="teams.title">Teams</h3>
+        <label for="name-red" data-i18n="teams.red">Red team</label><input type="text" id="name-red" maxlength="24" autocomplete="off">
+        <label for="name-blue" data-i18n="teams.blue">Blue team</label><input type="text" id="name-blue" maxlength="24" autocomplete="off">
+        <label data-i18n="teams.we">We play</label>
+        <div class="seg" id="us"><button type="button" data-us="red" class="red" data-i18n="teams.weRed">Red</button><button type="button" data-us="blue" class="blue" data-i18n="teams.weBlue">Blue</button><button type="button" data-us="" data-i18n="teams.notset">Not set</button></div>
+        <label for="label" data-i18n="teams.match">Match</label><input type="text" id="label" maxlength="60" data-i18n-ph="teams.match.ph" autocomplete="off">
+      </div>
+      <div class="panel">
+        <h3 data-i18n="disp.title">Robot display</h3>
+        <label class="check"><input type="checkbox" id="score-scene"> <span data-i18n="disp.score">Show the score on the robot</span></label>
+        <div class="row"><button class="btn small" type="button" id="score-pop" data-i18n="disp.pop">Show it for 5 s</button></div>
+      </div>
+    </div>
+    <div class="panel board blue" id="board-blue"></div>
+  </div>
+
+  <div class="panel log">
+    <h3><span data-i18n="log.title">Entries</span> <small data-i18n="log.hint">newest first, × removes one</small></h3>
+    <div class="entries" id="entries"></div>
+  </div>
+</section>
+
+<!-- ============================================================== ROBOT -->
+<section id="tab-robot" data-tab="robot" hidden>
+  <div class="tiles">
+    <div class="panel"><h3 data-i18n="r.clamp">Clamp</h3><div class="state" id="r-clamp"><i></i><span></span></div><dl class="kv" id="r-clamp-kv"></dl></div>
+    <div class="panel"><h3 data-i18n="r.arm">Arm</h3><dl class="kv" id="r-arm"></dl></div>
+    <div class="panel"><h3 data-i18n="r.remote">Remote</h3><div class="state" id="r-rc"><i></i><span></span></div><div id="r-ch"></div></div>
+  </div>
+  <div class="panel" style="margin-top:12px"><h3 data-i18n="r.wheels">Wheels</h3>
+    <table class="data"><thead><tr><th data-i18n="r.wheel">Wheel</th><th class="r" data-i18n="r.speed">Speed</th><th style="width:30%"></th>
+      <th class="r" data-i18n="r.current">Current</th><th class="r" data-i18n="r.temp">Temperature</th></tr></thead><tbody id="r-wheels"></tbody></table>
+  </div>
+</section>
+
+<!-- ============================================================== SYSTEM -->
+<section id="tab-system" data-tab="system" hidden>
+  <div class="tiles" id="tiles"></div>
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); margin-top:12px">
+    <div class="panel"><h3><span data-i18n="s.tasks">Tasks</span> <small id="tasks-cpu"></small></h3>
+      <table class="data"><thead><tr><th data-i18n="s.task">Task</th><th class="r" data-i18n="s.stack">Stack free</th><th></th><th class="r">CPU</th><th style="width:28%"></th></tr></thead><tbody id="tasks"></tbody></table>
+    </div>
+    <div class="panel"><h3><span data-i18n="s.vars">Watch variables</span> <small><input type="text" id="var-filter" data-i18n-ph="s.filter" style="min-height:26px;width:140px"></small></h3>
+      <div class="scroll"><table class="data"><tbody id="vars"></tbody></table></div>
+    </div>
+    <div class="panel"><h3 data-i18n="s.log">MCU log</h3><div class="scroll lines" id="logs"></div></div>
+    <div class="panel"><h3 data-i18n="s.events">Pi events</h3><div class="scroll lines" id="events"></div></div>
+  </div>
+</section>
+
+<!-- ============================================================== OUTPUTS -->
+<section id="tab-outputs" data-tab="outputs" hidden>
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));">
+    <div class="panel"><h3><span data-i18n="o.disp">Robot display</span> <small id="d-info"></small></h3>
+      <img class="preview" id="preview" alt="">
+      <div class="row"><span data-i18n="o.bri">Brightness</span> <input type="range" id="bri" min="0" max="0.3" step="0.005" style="flex:1"> <span class="num" id="bri-v"></span></div>
+      <div class="row"><label class="check"><input type="checkbox" id="clamp-ind"> <span data-i18n="o.clamp">Clamp state in the top-left corner (green open, yellow moving, red closed)</span></label></div>
+      <div class="row"><span data-i18n="o.show">Show</span>
+        <button class="btn small" type="button" data-scene="off" data-i18n="o.nothing">Nothing</button>
+        <button class="btn small" type="button" data-scene="score" data-i18n="o.score">Score</button>
+        <button class="btn small" type="button" id="t-show" data-i18n="o.text">The text below</button>
+      </div>
+      <div class="row"><input type="text" id="t-text" value="ENGINEER" style="flex:1" data-i18n-ph="o.text.ph"><input type="color" id="t-color" value="#00c8ff">
+        <label class="check"><input type="checkbox" id="t-rainbow"> <span data-i18n="o.rainbow">Rainbow</span></label></div>
+      <div class="row"><select id="t-mode"><option value="auto" data-i18n="tm.auto">auto</option><option value="static" data-i18n="tm.static">static</option>
+        <option value="scroll" data-i18n="tm.scroll">scroll</option><option value="blink" data-i18n="tm.blink">blink</option><option value="lines" data-i18n="tm.lines">lines</option></select>
+        <span data-i18n="o.speed">Speed</span> <input type="number" id="t-speed" value="24" min="1" style="width:70px">
+        <button class="btn small" type="button" id="t-temp" data-i18n="o.show3">Show for 3 s</button>
+        <button class="btn small" type="button" id="t-clear" data-i18n="o.clear">Clear text</button></div>
+    </div>
+    <div class="panel"><h3><span data-i18n="o.strip">LED strip</span> <small id="strip-sync"></small></h3>
+      <div class="row"><button class="btn small" type="button" data-preset="rainbow" data-i18n="ps.rainbow">Rainbow</button>
+        <button class="btn small" type="button" data-preset="red" data-i18n="ps.red">Red breathe</button>
+        <button class="btn small" type="button" data-preset="blue" data-i18n="ps.blue">Blue chase</button>
+        <button class="btn small" type="button" data-preset="off" data-i18n="ps.off">Off</button></div>
+      <textarea id="strip" rows="11" spellcheck="false"></textarea>
+      <div class="row"><button class="btn small" type="button" id="strip-apply" data-i18n="o.apply">Apply</button></div>
+    </div>
+    <div class="panel"><h3 data-i18n="o.sound">Sound &amp; media</h3>
+      <div class="row"><span data-i18n="o.vol">Volume</span> <input type="range" id="vol" min="0" max="2" step="0.05" style="flex:1">
+        <label class="check"><input type="checkbox" id="mute"> <span data-i18n="o.mute">Mute</span></label></div>
+      <div class="row"><button class="btn small" type="button" data-sound="startup" data-i18n="o.startup">Startup sound</button>
+        <button class="btn small" type="button" data-sound="chime" data-i18n="o.chime">Chime</button></div>
+      <div class="row"><select id="files" style="flex:1"></select><label class="check"><input type="checkbox" id="loop"> <span data-i18n="o.loop">Loop</span></label>
+        <button class="btn small" type="button" id="play" data-i18n="o.play">Play</button><button class="btn small" type="button" id="stop" data-i18n="o.stop">Stop</button></div>
+      <div class="note" id="playing"></div>
+    </div>
+    <div class="panel"><h3><span data-i18n="c.title">Camera</span> <small id="c-info"></small></h3>
+      <img class="campre" id="campre" alt="" hidden>
+      <div class="row"><label class="check"><input type="checkbox" id="c-preview"> <span data-i18n="c.preview">Preview here (5 fps)</span></label>
+        <label class="check"><input type="checkbox" id="c-enabled"> <span data-i18n="c.on">Camera on</span></label></div>
+      <div class="form">
+        <span data-i18n="c.device">Camera</span>
+        <div class="row"><select id="c-device" style="flex:1"></select><button class="btn small" type="button" id="c-refresh" data-i18n="c.refresh">Refresh</button></div>
+        <span></span><div class="note" id="c-devnote"></div>
+        <span data-i18n="c.size">Size</span>
+        <div class="row"><select id="c-size"></select><select id="c-fps"></select> fps</div>
+        <span data-i18n="c.turn">Turn</span>
+        <div class="row"><select id="c-rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
+          <label class="check"><input type="checkbox" id="c-flip"> <span data-i18n="c.mirror">Mirror</span></label></div>
+        <span data-i18n="c.quality">Quality</span>
+        <div class="row"><select id="c-quality"><option value="0" data-i18n="q.camera">Camera's own (no CPU)</option><option value="4" data-i18n="q.high">Re-encoded: high</option>
+          <option value="8" data-i18n="q.medium">Re-encoded: medium</option><option value="14" data-i18n="q.low">Re-encoded: low</option></select></div>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn" type="button" id="c-apply" data-i18n="c.apply">Apply</button></div>
+    </div>
+    <div class="panel"><h3><span data-i18n="m.title">Microphone</span> <small id="m-info"></small></h3>
+      <div class="row"><span data-i18n="m.level">Level</span> <div class="meter" style="flex:1"><b id="m-lvl" style="width:0"></b></div>
+        <span class="num" id="m-db" style="min-width:52px;text-align:right">–</span></div>
+      <div class="row"><label class="check"><input type="checkbox" id="m-listen"> <span data-i18n="m.listen">Listen here</span></label>
+        <label class="check"><input type="checkbox" id="m-enabled"> <span data-i18n="m.on">Microphone on</span></label></div>
+      <div class="form">
+        <span data-i18n="m.device">Microphone</span>
+        <div class="row"><select id="m-device"></select><button class="btn small" type="button" id="m-refresh" data-i18n="c.refresh">Refresh</button></div>
+        <span></span><div class="note" id="m-devnote"></div>
+        <span data-i18n="m.rate">Sample rate</span>
+        <div class="row"><select id="m-rate"><option value="8000">8000 Hz</option><option value="16000">16000 Hz</option>
+          <option value="24000">24000 Hz</option><option value="32000">32000 Hz</option><option value="48000">48000 Hz</option></select></div>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn" type="button" id="m-apply" data-i18n="m.apply">Apply</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script src="/app.js"></script>
+<script>
+'use strict';
+const {$, $$, esc, api, live, fmt, icons} = ER;
+const TEAMS = ['red', 'blue'];
+let rules = null, score = null, status = null, robot = null, piOk = false, tab = 'match';
+
+// =============================================================================================== language
+const DICT = {
+  en: {
+    'title': 'Monitor · ER', 'brand': 'ER monitor', 'lang.title': 'Language',
+    'tab.match': 'Match', 'tab.robot': 'Robot', 'tab.system': 'System', 'tab.outputs': 'Display & sound',
+    'pill.pi.title': 'Dashboard connection to the Pi', 'pill.robot': 'Robot', 'pill.robot.v': 'Robot {v} V',
+    'pill.robot.nolink': 'Robot: no link', 'pill.robot.off': 'Robot off', 'pill.robot.title': 'Robot controller (MCU)',
+    'pill.rc': 'Remote', 'pill.rc.title': 'Remote receiver', 'pill.cam': 'Camera', 'pill.cam.title': 'USB camera',
+    'operator': 'Operator view', 'us': 'us',
+    'split': 'ER {er} AR {ar} Penalties {p}', 'split.adj': ' Adjusted {a}',
+    'clock.minus': '−1 s', 'clock.minus.title': 'Take 1 s off the clock (match the referee clock)', 'clock.plus': '+1 s',
+    'clock.plus.title': 'Add 1 s to the clock', 'clock.start': 'Start', 'clock.pause': 'Pause', 'clock.resume': 'Resume',
+    'clock.over': 'Over', 'clock.reset': 'Reset',
+    'phase.ready': 'Ready', 'phase.over': 'Round over', 'phase.left': '{t} left', 'phase.endhint': 'Back to own half, ramps closed',
+    'phase.paused': ' (paused)', 'phase.tie': 'Round over, tied: overtime',
+    'confirm.reset': 'Reset the clock to 3:50? The entries stay.',
+    'ex.title': 'Exchange station', 'ex.hint': 'tap what the referee counted',
+    'level.1': 'Level 1', 'level.2': 'Level 2', 'level.3': 'Level 3',
+    'row.silver': 'Silver', 'row.upgrade': 'Upgraded ×2', 'row.ramp': 'Over the ramp ×2', 'row.gold': 'Gold',
+    'tally.none': 'No ores exchanged yet', 'league.ores': '{n} of {m} ores for a group point', 'league.balls': '{n} of {m} balls for a group point',
+    'ar.title': 'Auto robot', 'vision.title': 'Vision (CV)', 'vision.void': 'No vision points: the CV device was touched',
+    'vision.counted': 'Counted, tap to remove', 'drop.title': 'First drop task: two balls in one run',
+    'zone.title': 'Upgrade zone', 'zone.open': 'Open', 'zone.locked': 'Locked', 'zone.openhand': 'Open by hand',
+    'zone.closehand': 'Close by hand', 'zone.locked.title': 'Upgrade zone not open yet',
+    'balls.title': 'Correct ball drops (group stage bonus at {n})', 'balls.less': 'One less', 'balls.more': 'One more',
+    'pen.title': 'Penalties', 'pen.secs': 's', 'pen.secs.aria': 'Seconds', 'pen.nextwarn': 'next one is a warning',
+    'adj.label': 'Adjust', 'adj.pts': '±pts', 'adj.reason': 'Reason', 'adj.add': 'Add',
+    'adj.bad': 'Enter the points to adjust: a whole number, not 0', 'secs.bad': 'Blocking seconds: 1 to 600',
+    'undo': 'Undo the last {team} entry', 'team.red': 'red', 'team.blue': 'blue',
+    'island.title': 'Central island', 'island.left': '{n} of {m} gold ores left', 'island.on': 'On the island',
+    'island.out': 'Out of field', 'island.taken': '{team} L{l}', 'island.lost': 'A gold ore fell out of the field',
+    'rounds.title': 'Rounds', 'rounds.info': 'Round {n}, games {r}:{b}', 'rounds.row': 'Round {n}', 'rounds.won': '{team} won',
+    'rounds.draw': 'Draw', 'rounds.none': 'No finished rounds yet', 'rounds.end': 'End round', 'rounds.new': 'New match',
+    'tie.text': 'Tied: overtime, the first team to score wins.', 'tie.red': 'Red won', 'tie.blue': 'Blue won',
+    'tie.draw': 'Draw', 'tie.cancel': 'Cancel',
+    'confirm.end': 'End round {n}: {red} {r} : {b} {blue}, {winner} wins?',
+    'confirm.new': "Start a new match? Clears the rounds and this round's entries (team names stay).",
+    'teams.title': 'Teams', 'teams.red': 'Red team', 'teams.blue': 'Blue team', 'teams.we': 'We play', 'teams.weRed': 'Red',
+    'teams.weBlue': 'Blue', 'teams.notset': 'Not set', 'teams.match': 'Match', 'teams.match.ph': 'e.g. Group stage, match 3',
+    'disp.title': 'Robot display', 'disp.score': 'Show the score on the robot', 'disp.pop': 'Show it for 5 s',
+    'log.title': 'Entries', 'log.hint': 'newest first, × removes one', 'log.rm': 'Remove this entry',
+    'log.empty': 'Nothing entered this round. Start the clock with the referee, then tap what they count.',
+    'd.exchange': '{ore} level {l}', 'd.upgraded': ', upgraded', 'd.ramp': ', over the ramp', 'd.ar': 'AR drop task ({lvl})',
+    'd.zone.open': 'Upgrade zone opened', 'd.zone.close': 'Upgrade zone closed', 'd.ball': 'Correct ball drop',
+    'd.secs': '{p} ({s} s)', 'd.adjust': 'Adjustment', 'd.adjust.note': 'Adjustment: {n}', 'd.goldlost': 'Gold ore out of the field',
+    'note.zone_not_open': 'upgrade zone was not open', 'note.vision_void': 'void: CV device touched',
+    'note.first_only': 'only the first drop task scores', 'note.warning': 'warning', 'note.cap': 'cap reached (−20 per round)',
+    'r.clamp': 'Clamp', 'r.nodata': 'No data', 'cs.open': 'Open', 'cs.opening': 'Opening', 'cs.closing': 'Closing',
+    'cs.closed': 'Closed', 'cs.offline': 'Offline', 'r.command': 'Command', 'r.grip': 'grip', 'r.release': 'release',
+    'r.position': 'Position', 'r.speed': 'Speed', 'r.current': 'Current', 'r.temp': 'Temperature', 'r.arm': 'Arm',
+    'r.pitch': 'Pitch', 'r.pitcht': 'Pitch target', 'r.roll': 'Roll', 'r.rollt': 'Roll target', 'r.preset': 'Preset',
+    'r.pitchm': 'Pitch motor', 'r.online': 'online', 'r.offline': 'OFFLINE', 'r.torque': 'Pitch torque',
+    'r.pitchtemp': 'Pitch temperature', 'r.rollm': 'Roll motor', 'r.rollout': 'Roll output', 'r.remote': 'Remote',
+    'rc.ok': 'Connected', 'rc.init': 'Starting', 'rc.disconnected': 'Disconnected', 'rc.enabled': ', robot enabled',
+    'rc.disabled': ', robot disabled', 'r.wheels': 'Wheels', 'r.wheel': 'Wheel',
+    's.mcu': 'Robot controller', 's.online': 'Online', 's.offline': 'Offline', 's.notfound': 'Not found', 's.up': 'Up',
+    's.boot': 'Boot', 's.reset': 'Last reset', 's.power': 'Input power', 's.boots': 'Boots seen', 's.vin': 'Input voltage',
+    's.last2': 'Last 2 minutes', 's.cpu': 'MCU load', 's.stream': 'Display + sound stream', 's.stopped': 'Stopped',
+    's.gaps': 'Sound gaps (MCU)', 's.skips': 'Frames skipped (MCU)', 's.wait': 'Longest wait', 's.laststop': 'Last stop',
+    's.link': 'USB link', 's.connected': 'Connected', 's.noport': 'No port', 's.port': 'Port', 's.rx': 'Received',
+    's.tx': 'Sent', 's.bad': 'Bad frames', 's.rxerr': 'MCU receive errors', 's.cam': 'Camera', 's.viewers': 'Viewers',
+    's.picture': 'Picture', 's.framesize': 'Frame size', 's.mode': 'Mode', 's.tasks': 'Tasks', 's.total': 'total {p} %',
+    's.task': 'Task', 's.stack': 'Stack free', 's.vars': 'Watch variables', 's.filter': 'Filter', 's.log': 'MCU log',
+    's.events': 'Pi events', 'up.h': '{h} h {m} min',
+    'cst.live': 'live', 'cst.idle': 'idle', 'cst.off': 'off', 'cst.error': 'error', 'cst.starting': 'starting',
+    'mode.passthrough': "camera's MJPEG (no CPU)", 'mode.encoded': 'encoded on the Pi', 'mode.test': 'test pattern',
+    'o.disp': 'Robot display', 'o.info': '{w}×{h}, {a} A, showing {what}', 'sc.off': 'nothing', 'sc.score': 'the score',
+    'sc.text': 'text', 'sc.solid': 'a color', 'sc.image': 'an image', 'sc.temp': '{what} (temporary)', 'o.bri': 'Brightness',
+    'o.clamp': 'Clamp state in the top-left corner (green open, yellow moving, red closed)', 'o.show': 'Show',
+    'o.nothing': 'Nothing', 'o.score': 'Score', 'o.text': 'The text below', 'o.text.ph': 'Text, \\n for a new line',
+    'o.rainbow': 'Rainbow', 'tm.auto': 'auto', 'tm.static': 'static', 'tm.scroll': 'scroll', 'tm.blink': 'blink',
+    'tm.lines': 'lines', 'o.speed': 'Speed', 'o.show3': 'Show for 3 s', 'o.clear': 'Clear text', 'o.strip': 'LED strip',
+    'o.sync': 'on the robot', 'o.nosync': 'not on the robot yet', 'ps.rainbow': 'Rainbow', 'ps.red': 'Red breathe',
+    'ps.blue': 'Blue chase', 'ps.off': 'Off', 'o.apply': 'Apply', 'o.stripsent': 'Strip settings sent',
+    'o.badjson': 'Strip settings are not valid JSON: {e}', 'o.sound': 'Sound & media', 'o.vol': 'Volume', 'o.mute': 'Mute',
+    'o.startup': 'Startup sound', 'o.chime': 'Chime', 'o.loop': 'Loop', 'o.play': 'Play', 'o.stop': 'Stop',
+    'o.nofiles': 'No files in data/media on the Pi', 'o.idle': 'Nothing playing', 'o.playing': 'Playing {s}, {t} s',
+    'o.waiting': 'Waiting for the robot',
+    'c.title': 'Camera', 'c.info': '{w}×{h}, {fps} fps, {n} watching', 'c.preview': 'Preview here (5 fps)', 'c.on': 'Camera on',
+    'c.device': 'Camera', 'c.refresh': 'Refresh', 'c.auto': 'Automatic: {name}', 'c.auto.none': 'Automatic (first USB camera)',
+    'c.test': 'Test pattern', 'c.dev': '{name}, {fmt} up to {size} ({node})', 'c.dev.nofmt': '{name} ({node})',
+    'c.dev.err': '{name} ({node}): {err}', 'c.missing': '{path} (not connected)', 'c.none': 'No USB camera found on the Pi.',
+    'c.nomjpeg': 'This camera has no MJPEG: the picture is encoded on the Pi (uses CPU).', 'c.formats': 'Offers {list}.',
+    'c.size': 'Size', 'c.turn': 'Turn', 'c.mirror': 'Mirror', 'c.quality': 'Quality', 'q.camera': "Camera's own (no CPU)",
+    'q.high': 'Re-encoded: high', 'q.medium': 'Re-encoded: medium', 'q.low': 'Re-encoded: low', 'c.apply': 'Apply',
+    'c.applied': 'Camera settings applied', 'c.upto': 'up to {f} fps',
+    'net.noanswer': 'The Pi did not answer ({method} {path})', 'net.error': 'Error {status}',
+    'load.fail': 'Could not load the dashboard data from the Pi, retrying', 'sep': ', ', 'note.wrap': ' ({n})',
+    'm.title': 'Microphone', 'm.level': 'Level', 'm.listen': 'Listen here', 'm.on': 'Microphone on', 'm.device': 'Microphone',
+    'm.rate': 'Sample rate', 'm.apply': 'Apply', 'm.applied': 'Microphone settings applied', 'm.auto': 'Automatic: {name}',
+    'm.auto.none': "Automatic (the camera's microphone)", 'm.test': 'Test tone', 'm.dev': '{name} ({pcm}, card {card})',
+    'm.dev.cam': '{name} (camera microphone, card {card})', 'm.missing': '{dev} (not connected)',
+    'm.none': 'No microphone found on the Pi.', 'm.info': '{name}, {rate} Hz, {n} listening',
+  },
+  zh: {
+    'title': '监控 · ER', 'brand': 'ER 监控', 'lang.title': '语言',
+    'tab.match': '比赛', 'tab.robot': '机器人', 'tab.system': '系统', 'tab.outputs': '显示与声音',
+    'pill.pi.title': '网页与树莓派的连接', 'pill.robot': '机器人', 'pill.robot.v': '机器人 {v} V',
+    'pill.robot.nolink': '机器人：无连接', 'pill.robot.off': '机器人未上电', 'pill.robot.title': '主控（MCU）',
+    'pill.rc': '遥控器', 'pill.rc.title': '遥控接收机', 'pill.cam': '摄像头', 'pill.cam.title': 'USB 摄像头',
+    'operator': '操作手界面', 'us': '我方',
+    'split': 'ER {er}　AR {ar}　判罚 {p}', 'split.adj': '　调整 {a}',
+    'clock.minus': '−1 秒', 'clock.minus.title': '减 1 秒（对齐裁判计时）', 'clock.plus': '+1 秒', 'clock.plus.title': '加 1 秒',
+    'clock.start': '开始', 'clock.pause': '暂停', 'clock.resume': '继续', 'clock.over': '已结束', 'clock.reset': '重置',
+    'phase.ready': '准备', 'phase.over': '本局结束', 'phase.left': '剩余 {t}', 'phase.endhint': '回到己方半场，飞坡关闭',
+    'phase.paused': '（已暂停）', 'phase.tie': '本局结束，平局：加时',
+    'phase.protect': '保护时间', 'phase.free': '自由时间', 'phase.end': '终局时间',
+    'confirm.reset': '将计时重置为 3:50？已录入的记录会保留。',
+    'ex.title': '兑换站', 'ex.hint': '按裁判判定点击', 'level.1': '一级', 'level.2': '二级', 'level.3': '三级',
+    'row.silver': '银矿石', 'row.upgrade': 'AR 升级 ×2', 'row.ramp': '飞坡 ×2', 'row.gold': '金矿石',
+    'ore.silver': '银矿石', 'ore.gold': '金矿石', 'bonus.upgrade': 'AR 升级', 'bonus.upgrade.hint': '兑换时矿石内有大弹丸，且己方 AR 升级区已开启',
+    'bonus.ramp': '飞坡夺取', 'bonus.ramp.hint': '从对方区域夺取矿石并运回己方',
+    'vision.color': '颜色识别', 'vision.angle': '角度识别', 'ar.low': '低难度', 'ar.standard': '标准难度', 'ar.balanced': '平衡 AR',
+    'pen.zone_violation': '禁区违规', 'pen.zone_violation.hint': 'ER 停留在对方禁区（另停赛 30 秒）',
+    'pen.zone_contact': '禁区碰撞', 'pen.zone_contact.hint': '在对方禁区内与对方机器人接触',
+    'pen.ramming': '主动撞击', 'pen.ramming.hint': '高速撞击对方机器人',
+    'pen.blocking': '阻挡', 'pen.blocking.hint': '持续接触超过 3 秒后每秒扣分',
+    'pen.vision_touch': '干预 CV 装置', 'pen.vision_touch.hint': '本局视觉识别不得分',
+    'pen.ar_retrieval': '擅自回收 AR', 'pen.ar_retrieval.hint': '同一场比赛首次为口头警告，每局最多扣 20 分',
+    'tally.none': '还没有兑换矿石', 'league.ores': '兑换 {n}/{m} 个矿石（小组赛加分）', 'league.balls': '投放 {n}/{m} 颗大弹丸（小组赛加分）',
+    'ar.title': '自动机器人（AR）', 'vision.title': '视觉识别（CV）', 'vision.void': '视觉分作废：CV 装置被干预',
+    'vision.counted': '已计分，点击撤销', 'drop.title': '首次投放任务：一次发车投入两颗大弹丸',
+    'zone.title': 'AR 升级区', 'zone.open': '已开启', 'zone.locked': '未开启', 'zone.openhand': '手动开启',
+    'zone.closehand': '手动关闭', 'zone.locked.title': 'AR 升级区尚未开启',
+    'balls.title': '正确投放大弹丸（{n} 颗可得小组赛加分）', 'balls.less': '减一', 'balls.more': '加一',
+    'pen.title': '判罚', 'pen.secs': '秒', 'pen.secs.aria': '秒数', 'pen.nextwarn': '下一次为警告',
+    'adj.label': '调整', 'adj.pts': '±分', 'adj.reason': '原因', 'adj.add': '添加',
+    'adj.bad': '请输入调整分数：非零整数', 'secs.bad': '阻挡秒数：1 到 600',
+    'undo': '撤销{team}最后一条记录', 'team.red': '红方', 'team.blue': '蓝方',
+    'island.title': '中央资源岛', 'island.left': '剩余金矿石 {n}/{m}', 'island.on': '在岛上', 'island.out': '出界',
+    'island.taken': '{team} {lv}', 'island.lost': '金矿石掉出场外',
+    'rounds.title': '小局', 'rounds.info': '第 {n} 局，局分 {r}:{b}', 'rounds.row': '第 {n} 局', 'rounds.won': '{team} 胜',
+    'rounds.draw': '平局', 'rounds.none': '还没有结束的小局', 'rounds.end': '结束本局', 'rounds.new': '新比赛',
+    'tie.text': '平局：加时赛，先得分的队伍获胜。', 'tie.red': '红方胜', 'tie.blue': '蓝方胜', 'tie.draw': '平局', 'tie.cancel': '取消',
+    'confirm.end': '结束第 {n} 局：{red} {r} : {b} {blue}，{winner} 获胜？',
+    'confirm.new': '开始新比赛？将清除各小局和本局记录（队名保留）。',
+    'teams.title': '队伍', 'teams.red': '红方队伍', 'teams.blue': '蓝方队伍', 'teams.we': '我方是', 'teams.weRed': '红方',
+    'teams.weBlue': '蓝方', 'teams.notset': '未设置', 'teams.match': '比赛', 'teams.match.ph': '例如：小组赛第 3 场',
+    'disp.title': '机器人显示屏', 'disp.score': '在机器人显示屏上显示比分', 'disp.pop': '显示 5 秒',
+    'log.title': '记录', 'log.hint': '最新在前，× 删除一条', 'log.rm': '删除这条记录',
+    'log.empty': '本局还没有记录。与裁判同时开始计时，然后点击裁判判定的项目。',
+    'd.exchange': '{ore}{lv}兑换', 'd.upgraded': '，AR 升级', 'd.ramp': '，飞坡', 'd.ar': 'AR 投放任务（{lvl}）',
+    'd.zone.open': 'AR 升级区开启', 'd.zone.close': 'AR 升级区关闭', 'd.ball': '正确投放大弹丸',
+    'd.secs': '{p}（{s} 秒）', 'd.adjust': '调整', 'd.adjust.note': '调整：{n}', 'd.goldlost': '金矿石出界',
+    'note.zone_not_open': '当时升级区未开启', 'note.vision_void': '作废：CV 装置被干预', 'note.first_only': '只有首次投放任务计分',
+    'note.warning': '警告', 'note.cap': '已达每局上限（−20）',
+    'r.clamp': '夹爪', 'r.nodata': '无数据', 'cs.open': '张开', 'cs.opening': '正在张开', 'cs.closing': '正在夹紧',
+    'cs.closed': '夹紧', 'cs.offline': '离线', 'r.command': '指令', 'r.grip': '夹紧', 'r.release': '松开',
+    'r.position': '位置', 'r.speed': '速度', 'r.current': '电流', 'r.temp': '温度', 'r.arm': '机械臂',
+    'r.pitch': '俯仰', 'r.pitcht': '俯仰目标', 'r.roll': '横滚', 'r.rollt': '横滚目标', 'r.preset': '预设姿态',
+    'r.pitchm': '俯仰电机', 'r.online': '在线', 'r.offline': '离线', 'r.torque': '俯仰力矩', 'r.pitchtemp': '俯仰电机温度',
+    'r.rollm': '横滚电机', 'r.rollout': '横滚输出', 'r.remote': '遥控器', 'rc.ok': '已连接', 'rc.init': '初始化',
+    'rc.disconnected': '已断开', 'rc.enabled': '，机器人已使能', 'rc.disabled': '，机器人未使能', 'r.wheels': '轮组', 'r.wheel': '轮',
+    'dm.disabled': '失能', 'dm.enabled': '使能', 'dm.over-voltage': '过压', 'dm.under-voltage': '欠压', 'dm.over-current': '过流',
+    'dm.MOS over-temperature': 'MOS 过温', 'dm.rotor over-temperature': '转子过温', 'dm.lost communication': '通信丢失',
+    'dm.overload': '过载',
+    's.mcu': '主控', 's.online': '在线', 's.offline': '离线', 's.notfound': '未发现', 's.up': '运行时间', 's.boot': '启动 ID',
+    's.reset': '上次复位', 's.power': '输入电源', 's.boots': '启动次数', 's.vin': '输入电压', 's.last2': '最近 2 分钟',
+    's.cpu': '主控负载', 's.stream': '显示与声音数据流', 's.stopped': '已停止', 's.gaps': '声音中断（MCU）',
+    's.skips': '跳过的帧（MCU）', 's.wait': '最长等待', 's.laststop': '上次停止', 's.link': 'USB 连接', 's.connected': '已连接',
+    's.noport': '无端口', 's.port': '端口', 's.rx': '已接收', 's.tx': '已发送', 's.bad': '错误帧', 's.rxerr': 'MCU 接收错误',
+    's.cam': '摄像头', 's.viewers': '观看人数', 's.picture': '画面', 's.framesize': '帧大小', 's.mode': '模式',
+    's.tasks': '任务', 's.total': '合计 {p} %', 's.task': '任务', 's.stack': '剩余栈', 's.vars': '监视变量', 's.filter': '筛选',
+    's.log': 'MCU 日志', 's.events': '树莓派事件', 'up.h': '{h} 小时 {m} 分',
+    'pw.good': '正常', 'pw.off': '无输入', 'pw.arming': '检测中', 'pw.fail': '掉电',
+    'cst.live': '正常', 'cst.idle': '空闲', 'cst.off': '已关闭', 'cst.error': '错误', 'cst.starting': '启动中',
+    'mode.passthrough': '摄像头 MJPEG（不占 CPU）', 'mode.encoded': '树莓派编码', 'mode.test': '测试图案',
+    'o.disp': '机器人显示屏', 'o.info': '{w}×{h}，{a} A，正在显示{what}', 'sc.off': '无内容', 'sc.score': '比分',
+    'sc.text': '文字', 'sc.solid': '纯色', 'sc.image': '图片', 'sc.temp': '{what}（临时）', 'o.bri': '亮度',
+    'o.clamp': '左上角显示夹爪状态（绿色张开，黄色运动中，红色夹紧）', 'o.show': '显示', 'o.nothing': '无',
+    'o.score': '比分', 'o.text': '下面的文字', 'o.text.ph': '文字，\\n 换行', 'o.rainbow': '彩虹',
+    'tm.auto': '自动', 'tm.static': '静止', 'tm.scroll': '滚动', 'tm.blink': '闪烁', 'tm.lines': '逐行', 'o.speed': '速度',
+    'o.show3': '显示 3 秒', 'o.clear': '清除文字', 'o.strip': '灯带', 'o.sync': '已同步到机器人', 'o.nosync': '尚未同步到机器人',
+    'ps.rainbow': '彩虹', 'ps.red': '红色呼吸', 'ps.blue': '蓝色追逐', 'ps.off': '关闭', 'o.apply': '应用',
+    'o.stripsent': '灯带设置已发送', 'o.badjson': '灯带设置不是有效的 JSON：{e}', 'o.sound': '声音与媒体', 'o.vol': '音量',
+    'o.mute': '静音', 'o.startup': '开机音效', 'o.chime': '提示音', 'o.loop': '循环', 'o.play': '播放', 'o.stop': '停止',
+    'o.nofiles': '树莓派 data/media 中没有文件', 'o.idle': '没有在播放', 'o.playing': '正在播放 {s}，{t} 秒',
+    'o.waiting': '等待机器人',
+    'c.title': '摄像头', 'c.info': '{w}×{h}，{fps} fps，{n} 人观看', 'c.preview': '在此预览（5 fps）', 'c.on': '开启摄像头',
+    'c.device': '设备', 'c.refresh': '刷新', 'c.auto': '自动：{name}', 'c.auto.none': '自动（第一个 USB 摄像头）',
+    'c.test': '测试图案', 'c.dev': '{name}，{fmt} 最高 {size}（{node}）', 'c.dev.nofmt': '{name}（{node}）',
+    'c.dev.err': '{name}（{node}）：{err}', 'c.missing': '{path}（未连接）', 'c.none': '树莓派上没有找到 USB 摄像头。',
+    'c.nomjpeg': '这个摄像头不支持 MJPEG：画面由树莓派编码（占用 CPU）。', 'c.formats': '支持 {list}。',
+    'c.size': '分辨率', 'c.turn': '旋转', 'c.mirror': '镜像', 'c.quality': '画质', 'q.camera': '摄像头原生（不占 CPU）',
+    'q.high': '重新编码：高', 'q.medium': '重新编码：中', 'q.low': '重新编码：低', 'c.apply': '应用',
+    'c.applied': '摄像头设置已应用', 'c.upto': '最高 {f} fps',
+    'net.noanswer': '树莓派没有响应（{method} {path}）', 'net.error': '错误 {status}',
+    'load.fail': '无法从树莓派加载数据，正在重试', 'sep': '，', 'note.wrap': '（{n}）',
+    'm.title': '麦克风', 'm.level': '音量', 'm.listen': '在此收听', 'm.on': '开启麦克风', 'm.device': '设备',
+    'm.rate': '采样率', 'm.apply': '应用', 'm.applied': '麦克风设置已应用', 'm.auto': '自动：{name}',
+    'm.auto.none': '自动（摄像头的麦克风）', 'm.test': '测试音', 'm.dev': '{name}（{pcm}，声卡 {card}）',
+    'm.dev.cam': '{name}（摄像头麦克风，声卡 {card}）', 'm.missing': '{dev}（未连接）',
+    'm.none': '树莓派上没有找到麦克风。', 'm.info': '{name}，{rate} Hz，{n} 人收听',
+  },
+};
+let lang = localStorage.getItem('er.lang') || (/^zh/i.test(navigator.language || '') ? 'zh' : 'en');
+if (!DICT[lang]) lang = 'en';
+function t(key, vars) {
+  const s = DICT[lang][key] ?? DICT.en[key] ?? key;
+  return vars ? s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '') : s;
+}
+// rule names: Chinese from the dictionary, English straight from the Pi's rule table (one source of truth)
+function rl(prefix, id, entry, field = 'label') {
+  const key = field === 'label' ? `${prefix}.${id}` : `${prefix}.${id}.${field}`;
+  return (lang !== 'en' && DICT[lang][key]) || (entry && entry[field]) || DICT.en[key] || id;
+}
+const teamWord = tm => t(`team.${tm}`);
+function applyStatic() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('title');
+  $$('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  $$('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+  $$('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  $$('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+  $$('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+  Object.assign(ER.messages, {noAnswer: t('net.noanswer'), error: t('net.error')});
+}
+function setLang(l) {
+  lang = l;
+  localStorage.setItem('er.lang', l);
+  applyStatic();
+  if (rules) buildBoards();
+  if (score) renderMatch();
+  renderPills();
+  if (tab === 'robot') renderRobot();
+  renderTiles();
+  renderVarsFull();
+  renderOutputs();
+  renderFiles();
+  renderCamDevices();
+  renderMicDevices();
+  renderMic();
+}
+
+// =============================================================================================== tabs
+function showTab(name) {
+  if (!$(`#tab-${name}`)) name = 'match';
+  tab = name;
+  $$('main > section').forEach(s => { s.hidden = s.dataset.tab !== name; });
+  $$('nav.tabs a').forEach(a => {
+    if (a.getAttribute('href') === `#${name}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  if (name === 'robot') renderRobot();
+  if (name === 'system') { renderTiles(); renderVarsFull(); }
+  if (name === 'outputs' && !camDevs) loadCamDevices();
+  if (name === 'outputs' && !micDevs) loadMicDevices();
+  camPreview();
+}
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+
+// =============================================================================================== header
+// robot data counts as current until ~100 ms after the next sample was due (this browser's clock, app.js)
+const robotDog = ER.watchdog(() => { if (tab === 'robot') renderRobot(); renderPills(); });
+const robotFresh = () => !!robot && robotDog.alive;
+function renderPills() {
+  const m = status && status.mcu, on = !!(m && m.online);
+  $('#p-pi').className = 'dot ' + (piOk ? 'good' : 'critical');
+  $('#p-mcu').className = 'dot ' + (on ? (m.power_name === 'good' ? 'good' : 'warning') : 'critical');
+  $('#p-mcu-t').textContent = !status ? t('pill.robot') : !status.link.connected ? t('pill.robot.nolink')
+    : on ? t('pill.robot.v', {v: fmt.num(m.vin_mv / 1000, 1)}) : t('pill.robot.off');
+  const rc = robotFresh() && robot.remote;
+  $('#p-rc').className = 'dot ' + (!rc ? '' : rc.state === 'ok' ? 'good' : 'critical');
+  const c = status && status.camera;
+  $('#p-cam').className = 'dot ' + (!c ? '' : c.state === 'live' ? 'good' : c.state === 'error' ? 'critical' : '');
+}
+
+// =============================================================================================== match
+function boardHTML(tm) {
+  const P = rules.ores, B = rules.bonuses;
+  const rows = [
+    ['silver', '', icons.ore('silver'), t('row.silver'), rl('ore', 'silver', P.silver)],
+    ['silver', 'upgrade', icons.upgraded(), t('row.upgrade'), rl('bonus', 'upgrade', B.upgrade, 'hint')],
+    ['silver', 'ramp', icons.ore('silver') + icons.ramp('small'), t('row.ramp'), rl('bonus', 'ramp', B.ramp, 'hint')],
+    ['gold', '', icons.ore('gold'), t('row.gold'), rl('ore', 'gold', P.gold)],
+  ];
+  const keypad = rows.map(([ore, bonus, ico, label, hint]) => `<tr><th title="${esc(hint)}"><span>${ico}${esc(label)}</span></th>` +
+    [1, 2, 3].map(l => `<td><button class="btn kp num" type="button" data-ex="${ore},${l},${bonus}">+${P[ore].points[l - 1] * (bonus ? B[bonus].factor : 1)}<span class="count" hidden></span></button></td>`).join('') + '</tr>').join('');
+  const V = rules.vision, A = rules.ar_tasks;
+  const pens = Object.entries(rules.penalties).map(([k, p]) => {
+    const btn = `<button class="btn" type="button" data-pen="${k}" title="${esc(rl('pen', k, p, 'hint'))}"><span>${esc(rl('pen', k, p))}</span>` +
+      `<b class="pts num">${p.points}${p.per_second ? '/' + t('pen.secs') : ''}</b><span class="count" hidden></span></button>`;
+    return p.per_second ? `<div class="secs">${btn}<label><input type="number" min="1" max="600" value="1" data-secs="${k}" aria-label="${esc(t('pen.secs.aria'))}"> ${esc(t('pen.secs'))}</label></div>` : btn;
+  }).join('');
+  return `
+    <section><h3>${esc(t('ex.title'))} <small>${esc(t('ex.hint'))}</small></h3>
+      <table class="keypad"><thead><tr><th></th><th>${t('level.1')}</th><th>${t('level.2')}</th><th>${t('level.3')}</th></tr></thead><tbody>${keypad}</tbody></table>
+      <div class="tally" data-tally></div>
+      <div class="chips" data-league></div>
+    </section>
+    <section><h3>${icons.ar()}${esc(t('ar.title'))}</h3>
+      <div class="opt"><span class="lbl">${esc(t('vision.title'))}</span>
+        ${icons.colors()}<div><button class="btn" type="button" data-vision="color">${esc(rl('vision', 'color', V.color))} <b class="pts num">+${V.color.points}</b></button></div>
+        ${icons.angle()}<div><button class="btn" type="button" data-vision="angle">${esc(rl('vision', 'angle', V.angle))} <b class="pts num">+${V.angle.points}</b></button></div>
+        <span class="lbl">${esc(t('drop.title'))}</span>
+        ${icons.ball()}<div>${Object.entries(A).map(([k, a]) => `<button class="btn" type="button" data-ar="${k}">${esc(rl('ar', k, a))} <b class="pts num">+${a.points}</b></button>`).join('')}</div>
+        <span class="lbl">${esc(t('zone.title'))}</span>
+        <span data-zone-ico></span><div><span data-zone-text></span><button class="btn small" type="button" data-zone></button></div>
+        <span class="lbl">${esc(t('balls.title', {n: rules.league_bonus.balls}))}</span>
+        ${icons.ball()}<div class="stepper"><button class="btn" type="button" data-ball="-1" aria-label="${esc(t('balls.less'))}">−</button><b class="num" data-balls>0</b><button class="btn" type="button" data-ball="1" aria-label="${esc(t('balls.more'))}">+</button></div>
+      </div>
+    </section>
+    <section><h3>${esc(t('pen.title'))}</h3>
+      <div class="pens">${pens}</div>
+      <div class="row" style="margin-top:8px">${esc(t('adj.label'))} <input type="number" data-adj-pts style="width:80px" placeholder="${esc(t('adj.pts'))}">
+        <input type="text" data-adj-note style="flex:1;min-width:100px" placeholder="${esc(t('adj.reason'))}" maxlength="80">
+        <button class="btn small" type="button" data-adjust>${esc(t('adj.add'))}</button></div>
+      <div class="row"><button class="btn small" type="button" data-undo>${esc(t('undo', {team: teamWord(tm)}))}</button></div>
+    </section>`;
+}
+
+function buildBoards() {
+  for (const tm of TEAMS) $(`#board-${tm}`).innerHTML = boardHTML(tm);
+  $('#sb-bars').innerHTML = rules.phases.map(q => `<i style="flex:${q.end - q.start}" title="${esc(rl('phase', q.id, q))}"><b></b></i>`).join('');
+}
+function bindBoards() {  // once: the boards' HTML is rebuilt when the language changes
+  for (const tm of TEAMS) $(`#board-${tm}`).addEventListener('click', e => onBoard(tm, e));
+}
+
+const evs = (tm, pred) => score ? score.events.filter(e => e.team === tm && pred(e)) : [];
+const last = (tm, pred) => { const l = evs(tm, pred); return l.length ? l[l.length - 1] : null; };
+
+async function onBoard(tm, e) {
+  const b = e.target.closest('button');
+  if (!b || b.disabled || !score) return;
+  const T = score.teams[tm];
+  try {
+    if (b.dataset.ex) {
+      const [ore, level, bonus] = b.dataset.ex.split(',');
+      await send({team: tm, kind: 'exchange', ore, level: +level, bonus: bonus || null}, b);
+    } else if (b.dataset.vision) {
+      const v = b.dataset.vision, ev = last(tm, x => x.kind === 'vision' && x.task === v);
+      ev ? await undo(ev.id) : await send({team: tm, kind: 'vision', task: v}, b);
+    } else if (b.dataset.ar) {
+      const ev = last(tm, x => x.kind === 'ar_task');
+      if (ev) await undo(ev.id);
+      if (!ev || ev.level !== b.dataset.ar) await send({team: tm, kind: 'ar_task', level: b.dataset.ar}, b);
+    } else if (b.hasAttribute('data-zone')) {
+      await send({team: tm, kind: 'zone', open: !T.zone_open}, b);
+    } else if (b.dataset.ball) {
+      if (+b.dataset.ball > 0) await send({team: tm, kind: 'ball'}, b);
+      else { const ev = last(tm, x => x.kind === 'ball'); if (ev) await undo(ev.id); }
+    } else if (b.dataset.pen) {
+      const secs = $(`#board-${tm} [data-secs="${b.dataset.pen}"]`);
+      const s = secs ? Number(secs.value) : undefined;
+      if (secs && !(Number.isInteger(s) && s >= 1 && s <= 600)) { ER.toast(t('secs.bad')); return; }
+      await send({team: tm, kind: 'penalty', type: b.dataset.pen, seconds: s}, b);
+    } else if (b.hasAttribute('data-adjust')) {
+      const box = $(`#board-${tm}`), pts = Number(box.querySelector('[data-adj-pts]').value);
+      if (!Number.isInteger(pts) || pts === 0) { ER.toast(t('adj.bad')); return; }
+      await send({team: tm, kind: 'adjust', points: pts, note: box.querySelector('[data-adj-note]').value});
+      box.querySelector('[data-adj-pts]').value = ''; box.querySelector('[data-adj-note]').value = '';
+    } else if (b.hasAttribute('data-undo')) {
+      applyScore(await api('POST', '/api/score/undo', {team: tm}));
+    }
+  } catch (err) { /* the toast says why */ }
+}
+async function send(ev, btn) {
+  const s = await api('POST', '/api/score/event', ev);
+  applyScore(s);
+  if (btn) { btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit'); }
+}
+async function undo(id) { applyScore(await api('POST', '/api/score/undo', {id})); }
+
+function applyScore(s) {
+  // an older copy (event stream vs. answer); a restarted Pi counts from 0 again (new instance)
+  if (score && s.instance === score.instance && s.version < score.version) return;
+  score = s;
+  ER.setClock(s.clock);
+  renderMatch();
+}
+
+function describe(e) {
+  const R = rules;
+  switch (e.kind) {
+    case 'exchange': return t('d.exchange', {ore: rl('ore', e.ore, R.ores[e.ore]), l: e.level, lv: t(`level.${e.level}`)}) +
+      (e.bonus === 'upgrade' ? t('d.upgraded') : e.bonus === 'ramp' ? t('d.ramp') : '');
+    case 'vision': return rl('vision', e.task, R.vision[e.task]);
+    case 'ar_task': return t('d.ar', {lvl: rl('ar', e.level, R.ar_tasks[e.level])});
+    case 'zone': return t(e.open ? 'd.zone.open' : 'd.zone.close');
+    case 'ball': return t('d.ball');
+    case 'penalty': {
+      const p = R.penalties[e.type], name = rl('pen', e.type, p);
+      return p && p.per_second ? t('d.secs', {p: name, s: e.seconds}) : name;
+    }
+    case 'adjust': return e.note ? t('d.adjust.note', {n: e.note}) : t('d.adjust');
+    case 'gold_lost': return t('d.goldlost');
+    default: return e.text || e.kind;
+  }
+}
+function eventIcon(e) {
+  switch (e.kind) {
+    case 'exchange': return e.bonus === 'ramp' ? icons.ramp() : e.bonus === 'upgrade' ? icons.upgraded() : icons.ore(e.ore);
+    case 'vision': return e.task === 'color' ? icons.colors() : icons.angle();
+    case 'ar_task': case 'ball': return icons.ball();
+    case 'zone': return icons.zone(e.open);
+    case 'gold_lost': return icons.ore('gold');
+    default: return '';
+  }
+}
+
+function renderMatch() {
+  const s = score, R = rules;
+  if (!s || !R) return;
+  for (const tm of TEAMS) {
+    const T = s.teams[tm], box = $(`#board-${tm}`);
+    $(`#sbn-${tm}`).textContent = s.match.teams[tm];
+    $(`#sbu-${tm}`).hidden = s.match.us !== tm;
+    $(`#sbt-${tm}`).textContent = T.total;
+    $(`#sb-${tm}`).classList.toggle('lead', s.leader === tm || s.leader === null);
+    $(`#sbs-${tm}`).innerHTML = t('split', {er: `<b>${T.er}</b>`, ar: `<b>${T.ar}</b>`, p: `<b>${T.penalty}</b>`}) +
+      (T.adjust ? t('split.adj', {a: `<b>${fmt.signed(T.adjust)}</b>`}) : '');
+    box.querySelectorAll('[data-ex]').forEach(b => {
+      const [ore, level, bonus] = b.dataset.ex.split(',');
+      const n = evs(tm, e => e.kind === 'exchange' && e.ore === ore && e.level === +level && (e.bonus || '') === bonus).length;
+      const c = b.querySelector('.count');
+      c.hidden = !n; c.textContent = `×${n}`;
+      if (bonus === 'upgrade') { b.disabled = !T.zone_open; b.title = T.zone_open ? '' : t('zone.locked.title'); }
+      if (ore === 'gold') b.disabled = s.gold.left <= 0;
+    });
+    box.querySelector('[data-tally]').innerHTML = evs(tm, e => e.kind === 'exchange').map(e =>
+      `<span title="${esc(describe(e))} (${fmt.signed(e.points)})">${e.bonus === 'upgrade' ? icons.upgraded() : icons.ore(e.ore)}` +
+      `<em>L${e.level}${e.bonus === 'ramp' ? '»' : ''}</em></span>`).join('') || `<span class="note">${esc(t('tally.none'))}</span>`;
+    const L = T.league;
+    box.querySelector('[data-league]').innerHTML =
+      `<span class="chip ${L.ores ? 'yes' : ''}">${esc(t('league.ores', {n: T.ores, m: R.league_bonus.ores}))}</span>` +
+      `<span class="chip ${L.balls ? 'yes' : ''}">${esc(t('league.balls', {n: T.balls, m: R.league_bonus.balls}))}</span>`;
+    box.querySelectorAll('[data-vision]').forEach(b => {
+      const on = T.vision[b.dataset.vision];
+      b.classList.toggle('on', on);
+      b.classList.toggle('void', on && T.vision_void);
+      b.title = on && T.vision_void ? t('vision.void') : on ? t('vision.counted') : '';
+    });
+    box.querySelectorAll('[data-ar]').forEach(b => b.classList.toggle('on', T.ar_task === b.dataset.ar));
+    box.querySelector('[data-zone-ico]').innerHTML = icons.zone(T.zone_open);
+    box.querySelector('[data-zone-text]').textContent = (T.zone_open ? t('zone.open') : t('zone.locked')) + ' ';
+    box.querySelector('[data-zone]').textContent = T.zone_open ? t('zone.closehand') : t('zone.openhand');
+    box.querySelector('[data-balls]').textContent = T.balls;
+    box.querySelectorAll('[data-pen]').forEach(b => {
+      const n = T.penalties[b.dataset.pen], c = b.querySelector('.count');
+      c.hidden = !n; c.textContent = `×${n}`;
+    });
+    const retr = box.querySelector('[data-pen=ar_retrieval] span');
+    if (retr) retr.innerHTML = esc(rl('pen', 'ar_retrieval', R.penalties.ar_retrieval)) + (T.warned ? '' : `<small>${esc(t('pen.nextwarn'))}</small>`);
+  }
+  // central island: the gold ores in the order they left
+  const slots = [];
+  for (const e of s.events) {
+    if (e.kind === 'exchange' && e.ore === 'gold') slots.push({cls: `used ${e.team}`, text: t('island.taken', {team: s.match.teams[e.team], l: e.level, lv: t(`level.${e.level}`)})});
+    if (e.kind === 'gold_lost') slots.push({cls: 'lost', text: t('island.out')});
+  }
+  while (slots.length < s.gold.total) slots.push({cls: '', text: t('island.on')});
+  $('#golds').innerHTML = slots.map(g => `<div class="gold ${g.cls}">${icons.ore('gold')}<span>${esc(g.text)}</span></div>`).join('');
+  $('#gold-left').textContent = t('island.left', {n: s.gold.left, m: s.gold.total});
+  $('#gold-lost').disabled = s.gold.left <= 0;
+  const wins = s.match.wins;
+  $('#round-no').textContent = t('rounds.info', {n: s.round.number, r: wins.red, b: wins.blue});
+  $('#history').innerHTML = s.match.history.map(h => `<tr><td>${esc(t('rounds.row', {n: h.round}))}</td><td class="r num">${h.red} : ${h.blue}</td><td class="r">${
+    h.winner === 'draw' ? esc(t('rounds.draw')) : esc(t('rounds.won', {team: s.match.teams[h.winner]}))}</td></tr>`).join('') ||
+    `<tr><td class="note">${esc(t('rounds.none'))}</td></tr>`;
+  for (const tm of TEAMS) { const i = $(`#name-${tm}`); if (document.activeElement !== i) i.value = s.match.teams[tm]; }
+  if (document.activeElement !== $('#label')) $('#label').value = s.match.label;
+  $$('#us button').forEach(b => b.classList.toggle('on', (s.match.us || '') === b.dataset.us));
+  $('#entries').innerHTML = s.events.slice().reverse().map(e => `<div class="entry">
+      <span class="num muted">${e.t == null ? '–' : ER.mmss(R.round_s - e.t)}</span>
+      <span class="tape ${e.team || ''}"></span>${eventIcon(e) || '<span></span>'}
+      <span>${esc(e.team ? s.match.teams[e.team] + ': ' : '')}${esc(describe(e))}${e.note_id ? `<span class="note">${esc(t('note.wrap', {n: t('note.' + e.note_id)}))}</span>` : ''}</span>
+      <span class="pts num">${e.points ? fmt.signed(e.points) : ''}</span>
+      <button class="x" type="button" data-rm="${e.id}" title="${esc(t('log.rm'))}" aria-label="${esc(t('log.rm'))}">×</button></div>`).join('') ||
+    `<div class="note" style="padding:6px 0">${esc(t('log.empty'))}</div>`;
+  tickClock();
+}
+
+function phaseLabel(p) {
+  if (p.id === 'ready') return t('phase.ready');
+  if (p.id === 'over') return t('phase.over');
+  return rl('phase', p.id, p);
+}
+function tickClock() {
+  if (!rules || !score) return;
+  const e = ER.elapsed(), p = ER.phase(rules, e), run = ER.running();
+  $('#sb-time').textContent = ER.mmss(rules.round_s - e);
+  let line = `<b>${esc(phaseLabel(p))}</b>`, warn = false;
+  if (p.id === 'protect' || p.id === 'free') line += ` <span class="num">${esc(t('phase.left', {t: ER.mmss(p.left)}))}</span>`;
+  if (p.id === 'free' && p.left <= 15) warn = true;
+  if (p.id === 'end') { warn = true; line += ' ' + esc(t('phase.endhint')); }
+  if (!run && p.id !== 'ready' && p.id !== 'over') line += esc(t('phase.paused'));
+  if (p.id === 'over' && score.teams.red.total === score.teams.blue.total) line = `<b>${esc(t('phase.tie'))}</b>`;
+  const ph = $('#sb-phase');
+  if (ph.innerHTML !== line) ph.innerHTML = line;
+  $('#sb-clock').classList.toggle('warn', warn && run);
+  rules.phases.forEach((q, i) => {
+    const f = Math.max(0, Math.min(1, (e - q.start) / (q.end - q.start)));
+    $('#sb-bars').children[i].firstChild.style.width = `${f * 100}%`;
+  });
+  const go = $('#go');
+  const word = run ? t('clock.pause') : p.id === 'ready' ? t('clock.start') : p.id === 'over' ? t('clock.over') : t('clock.resume');
+  if (go.textContent !== word) go.textContent = word;
+  go.disabled = p.id === 'over';
+}
+
+function bindMatch() {
+  $('#go').addEventListener('click', async () => applyScore(await api('POST', '/api/score/clock', {action: 'toggle'})));
+  $$('[data-clock]').forEach(b => b.addEventListener('click', async () => {
+    if (b.dataset.clock === 'reset' && ER.elapsed() > 0 && !confirm(t('confirm.reset'))) return;
+    applyScore(await api('POST', '/api/score/clock', {action: b.dataset.clock, value: b.dataset.v ? +b.dataset.v : undefined}));
+  }));
+  $('#entries').addEventListener('click', async e => {
+    const b = e.target.closest('[data-rm]');
+    if (b) { try { await undo(+b.dataset.rm); } catch (err) { /* toast */ } }
+  });
+  $('#gold-lost').addEventListener('click', () => send({kind: 'gold_lost'}).catch(() => {}));
+  $('#end-round').addEventListener('click', async () => {
+    const r = score.teams.red.total, b = score.teams.blue.total;
+    if (r === b) { $('#end-row').hidden = true; $('#tie-row').hidden = false; return; }
+    const w = r > b ? 'red' : 'blue';
+    if (confirm(t('confirm.end', {n: score.round.number, red: score.match.teams.red, r, b, blue: score.match.teams.blue, winner: score.match.teams[w]})))
+      applyScore(await api('POST', '/api/score/round', {action: 'end'}));
+  });
+  $$('[data-winner]').forEach(b => b.addEventListener('click', async () => {
+    $('#end-row').hidden = false; $('#tie-row').hidden = true;
+    if (b.dataset.winner) applyScore(await api('POST', '/api/score/round', {action: 'end', winner: b.dataset.winner}));
+  }));
+  $('#new-match').addEventListener('click', async () => {
+    if (confirm(t('confirm.new'))) applyScore(await api('POST', '/api/score/round', {action: 'new_match'}));
+  });
+  let timer = null;
+  const saveSetup = () => { clearTimeout(timer); timer = setTimeout(async () => applyScore(await api('PUT', '/api/score/setup',
+    {teams: {red: $('#name-red').value, blue: $('#name-blue').value}, label: $('#label').value})), 400); };
+  ['#name-red', '#name-blue', '#label'].forEach(id => $(id).addEventListener('input', saveSetup));
+  $$('#us button').forEach(b => b.addEventListener('click', async () => applyScore(await api('PUT', '/api/score/setup', {us: b.dataset.us || null}))));
+  $('#score-scene').addEventListener('change', async e => {
+    if (e.target.checked) {
+      const cur = status && status.matrix.scene;
+      if (cur && cur.type !== 'score') localStorage.setItem('er.prevScene', JSON.stringify(cur));
+      await api('PUT', '/api/matrix', {scene: {type: 'score'}});
+    } else {
+      let prev = {type: 'off'};
+      try { prev = JSON.parse(localStorage.getItem('er.prevScene')) || prev; } catch (err) { /* default */ }
+      await api('PUT', '/api/matrix', {scene: prev.type === 'score' ? {type: 'off'} : prev});
+    }
+  });
+  $('#score-pop').addEventListener('click', () => api('PUT', '/api/matrix', {scene: {type: 'score', duration_s: 5}}));
+}
+
+// =============================================================================================== robot
+function kv(rows) { return rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="num">${esc(v ?? '–')}</dd>`).join(''); }
+function renderRobot() {
+  const r = robotFresh() ? robot : null;
+  const c = r && r.clamp, a = r && r.arm, rc = r && r.remote;
+  const st = $('#r-clamp');
+  st.className = 'state ' + (c ? c.state : '');
+  st.querySelector('span').textContent = c ? t(`cs.${c.state}`) : t('r.nodata');
+  $('#r-clamp-kv').innerHTML = c ? kv([[t('r.command'), c.command === 'catch' ? t('r.grip') : t('r.release')], [t('r.position'), `${fmt.num(c.position_deg, 1)}°`],
+    [t('r.speed'), `${fmt.num(c.speed_rpm, 1)} rpm`], [t('r.current'), `${fmt.num(c.current_a, 2)} A`], [t('r.temp'), `${c.temperature_c} °C`]]) : '';
+  const dm = a && a.pitch_motor_state;
+  $('#r-arm').innerHTML = a ? kv([[t('r.pitch'), `${fmt.num(a.pitch_deg, 1)}°`], [t('r.pitcht'), `${fmt.num(a.pitch_target_deg, 1)}°`],
+    [t('r.roll'), `${fmt.num(a.roll_deg, 1)}°`], [t('r.rollt'), `${fmt.num(a.roll_target_deg, 1)}°`], [t('r.preset'), a.attitude],
+    [t('r.pitchm'), `${a.pitch_online ? t('r.online') : t('r.offline')}${t('sep')}${dm ? (DICT[lang]['dm.' + dm] || dm) : '–'}`],
+    [t('r.torque'), `${fmt.num(a.pitch_torque_nm, 2)} N·m`], [t('r.pitchtemp'), `${a.pitch_temperature_c} °C`],
+    [t('r.rollm'), a.roll_online ? t('r.online') : t('r.offline')], [t('r.rollout'), a.roll_output]]) : `<span class="note">${esc(t('r.nodata'))}</span>`;
+  const rs = $('#r-rc');
+  rs.className = 'state ' + (rc ? (rc.state === 'ok' ? 'open' : 'offline') : '');
+  rs.querySelector('span').textContent = rc ? (DICT[lang][`rc.${rc.state}`] || DICT.en[`rc.${rc.state}`] || String(rc.state)) +
+    (rc.enabled ? t('rc.enabled') : t('rc.disabled')) : t('r.nodata');
+  $('#r-ch').innerHTML = rc ? `<table class="data" style="margin-top:8px">${rc.channels.map((v, i) => {
+    const f = Math.max(0, Math.min(1, (v - 1000) / 1000));
+    return `<tr><td style="width:44px">CH${i + 1}</td><td><div class="meter"><b style="width:${f * 100}%"></b></div></td><td class="r num" style="width:56px">${v}</td></tr>`;
+  }).join('')}</table>` : '';
+  const w = r && r.wheels;
+  $('#r-wheels').innerHTML = w ? ['fl', 'fr', 'bl', 'br'].filter(k => w[k]).map(k => {
+    const x = w[k], f = Math.min(1, Math.abs(x.speed_rpm) / 500) * 50;
+    const hot = x.temperature_c >= 70 ? ' style="color:var(--critical)"' : '';
+    return `<tr><td>${k.toUpperCase()}</td><td class="r num">${fmt.num(x.speed_rpm, 0)} rpm</td><td><div class="meter center"><b style="left:${x.speed_rpm >= 0 ? 50 : 50 - f}%;width:${f}%"></b></div></td>
+      <td class="r num">${fmt.num(x.current_a, 2)} A</td><td class="r num"${hot}>${x.temperature_c} °C</td></tr>`;
+  }).join('') : `<tr><td class="note" colspan="5">${esc(t('r.nodata'))}</td></tr>`;
+}
+
+// =============================================================================================== system
+const hist = {vin: [], cpu: []};
+function spark(values, lo, hi) {
+  if (values.length < 2) return '<svg class="spark"></svg>';
+  const n = values.length, w = 240, h = 34;
+  const min = Math.min(lo, ...values), max = Math.max(hi, ...values);
+  const pts = values.map((v, i) => `${(i / (n - 1) * w).toFixed(1)},${(h - 2 - (v - min) / (max - min || 1) * (h - 4)).toFixed(1)}`).join(' ');
+  const [lx, ly] = pts.split(' ').pop().split(',');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#2a78d6" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    <circle cx="${lx}" cy="${ly}" r="3" fill="#2a78d6" stroke="#ecedef" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function tile(label, value, unit, extra = '') {
+  return `<div class="panel tile"><h3>${esc(label)}</h3><div class="v num">${esc(value)}${unit ? ` <small>${esc(unit)}</small>` : ''}</div>${extra}</div>`;
+}
+function uptime(ms) {
+  const s = Math.floor(ms / 1000);
+  return s >= 3600 ? t('up.h', {h: Math.floor(s / 3600), m: Math.floor(s / 60) % 60}) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+const camState = st => t(`cst.${st}`);
+function renderTiles() {
+  if (!status || tab !== 'system') return;
+  const m = status.mcu, s = status.stream, l = status.link, c = status.camera;
+  const pw = m ? (DICT[lang][`pw.${m.power_name}`] || m.power_name) : '';
+  $('#tiles').innerHTML = [
+    tile(t('s.mcu'), m ? (m.online ? t('s.online') : t('s.offline')) : t('s.notfound'), '',
+      m ? `<dl class="kv">${kv([[t('s.up'), uptime(m.uptime_ms)], [t('s.boot'), m.boot_id.toString(16).padStart(4, '0')],
+        [t('s.reset'), m.reset_causes.join(', ') || '–'], [t('s.power'), pw], [t('s.boots'), status.boots_seen]])}</dl>` : ''),
+    tile(t('s.vin'), m ? fmt.num(m.vin_mv / 1000, 2) : '–', 'V', spark(hist.vin, 20, 26) + `<div class="note">${esc(t('s.last2'))}</div>`),
+    tile(t('s.cpu'), m ? fmt.num(m.cpu_percent, 1) : '–', '%', spark(hist.cpu, 0, 30) + `<div class="note">${esc(t('s.last2'))}</div>`),
+    tile(t('s.stream'), s.active ? fmt.num(s.fps, 1) : t('s.stopped'), s.active ? 'fps' : '',
+      `<dl class="kv">${kv([[t('s.gaps'), s.mcu_underruns], [t('s.skips'), s.mcu_matrix_skips], [t('s.wait'), `${s.credit_wait_max_ms} ms`],
+        [t('s.laststop'), s.last_stop || '–']])}</dl>`),
+    tile(t('s.link'), l.connected ? t('s.connected') : t('s.noport'), '',
+      `<dl class="kv">${kv([[t('s.port'), l.port || '–'], [t('s.rx'), fmt.bytes(l.rx_bytes)], [t('s.tx'), fmt.bytes(l.tx_bytes)],
+        [t('s.bad'), l.bad_frames], [t('s.rxerr'), m ? m.rx_errors : '–']])}</dl>`),
+    tile(t('s.cam'), c.state === 'live' ? fmt.num(c.fps, 0) : camState(c.state), c.state === 'live' ? 'fps' : '',
+      `<dl class="kv">${kv([[t('s.viewers'), c.clients], [t('s.picture'), c.active ? `${c.active.width}×${c.active.height}` : '–'],
+        [t('s.framesize'), `${c.frame_kb} KB`], [t('s.mode'), c.active ? t(`mode.${c.active.mode_id}`) : '–']])}</dl>${c.error ? `<div class="note">${esc(c.error)}</div>` : ''}`),
+  ].join('');
+}
+let lastTasks = null;
+function renderTasks(tk) {
+  lastTasks = tk;
+  $('#tasks-cpu').textContent = t('s.total', {p: fmt.num(tk.cpu_percent, 1)});
+  $('#tasks').innerHTML = tk.tasks.map(x => {
+    const free = x.stack_free_bytes, sev = free < 64 ? 'critical' : free < 128 ? 'warning' : '';
+    return `<tr><td>${esc(x.name)}</td><td class="r num">${free} B</td><td><div class="meter"><b class="${sev}" style="width:${Math.min(100, free / 1024 * 100)}%"></b></div></td>
+      <td class="r num">${fmt.num(x.cpu_percent, 1)} %</td><td><div class="meter"><b style="width:${Math.min(100, x.cpu_percent)}%"></b></div></td></tr>`;
+  }).join('');
+}
+const vars = {}, varRows = {};
+function renderVars(full) {
+  if (tab !== 'system') return;
+  const f = $('#var-filter').value.trim().toLowerCase(), body = $('#vars');
+  if (full) { body.innerHTML = ''; for (const k in varRows) delete varRows[k]; }
+  for (const k of Object.keys(vars).sort()) {
+    if (f && !k.toLowerCase().includes(f)) continue;
+    let row = varRows[k];
+    if (!row) {
+      row = document.createElement('tr');
+      row.innerHTML = `<td>${esc(k)}</td><td class="r num"></td>`;
+      varRows[k] = row;
+      const after = Object.keys(varRows).sort().filter(x => x > k).map(x => varRows[x]).find(r => r.parentNode);
+      body.insertBefore(row, after || null);
+    }
+    const v = vars[k], text = typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(3) : String(v);
+    if (row.lastChild.textContent !== text) row.lastChild.textContent = text;
+  }
+}
+const renderVarsFull = () => { renderVars(true); if (lastTasks) renderTasks(lastTasks); };
+function addLine(el, html, cls) {
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  if (cls) d.className = cls;
+  el.prepend(d);
+  while (el.children.length > 300) el.lastChild.remove();
+}
+const onLog = l => addLine($('#logs'), `<time>${fmt.time(l.time)}</time>${esc(l.text)}`, l.level);
+function onEvent(e) {
+  const {seq, time, kind, ...rest} = e;
+  const detail = Object.entries(rest).map(([k, v]) => `${k} ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ');
+  addLine($('#events'), `<time>${fmt.time(time)}</time><b>${esc(kind)}</b> ${esc(detail)}`);
+}
+
+// =============================================================================================== outputs
+let previewTimer = null;
+function previewLoop() {
+  clearTimeout(previewTimer);
+  if (tab === 'outputs' && !document.hidden) {
+    const img = $('#preview');
+    img.onload = img.onerror = () => { previewTimer = setTimeout(previewLoop, 250); };
+    img.src = `/api/matrix/preview.png?scale=10&t=${Date.now()}`;
+  } else previewTimer = setTimeout(previewLoop, 1000);
+}
+function camPreview() {
+  const img = $('#campre'), want = tab === 'outputs' && $('#c-preview').checked && !document.hidden;
+  if (want && !img.getAttribute('src')) img.src = `/api/camera/stream.mjpg?fps=5&t=${Date.now()}`;
+  if (!want && img.getAttribute('src')) img.removeAttribute('src');
+  img.hidden = !want;
+}
+document.addEventListener('visibilitychange', camPreview);
+let outputsLoaded = false;
+function renderOutputs() {
+  const s = status;
+  if (!s) return;
+  const m = s.matrix;
+  if (document.activeElement !== $('#bri')) { $('#bri').value = m.brightness; $('#bri').max = m.max_brightness; }
+  $('#bri-v').textContent = `${Math.round(m.brightness * 1000) / 10} %`;
+  $('#clamp-ind').checked = m.clamp_indicator;
+  const what = m.overlay ? t('sc.temp', {what: t(`sc.${m.overlay.type}`)}) : t(`sc.${m.scene.type}`);
+  $('#d-info').textContent = t('o.info', {w: m.width, h: m.height, a: m.current_a, what});
+  $('#score-scene').checked = m.scene.type === 'score';
+  if (document.activeElement !== $('#vol')) $('#vol').value = s.audio.volume;
+  $('#mute').checked = s.audio.muted;
+  const p = s.media.playing;
+  $('#playing').textContent = p ? t('o.playing', {s: p.source, t: fmt.num(p.position_s, 1)}) : s.media.queued ? t('o.waiting') : t('o.idle');
+  $('#strip-sync').textContent = s.strip.in_sync ? t('o.sync') : t('o.nosync');
+  const c = s.camera;
+  $('#c-info').textContent = c.state === 'live' && c.active ? t('c.info', {w: c.active.width, h: c.active.height, fps: fmt.num(c.fps, 0), n: c.clients})
+    : (c.error || camState(c.state));
+  if (!outputsLoaded) {
+    outputsLoaded = true;
+    showStrip(s.strip);
+    const cf = c.config;
+    $('#c-enabled').checked = cf.enabled;
+    $('#c-rotate').value = String(cf.rotate);
+    $('#c-flip').checked = cf.flip;
+    $('#c-quality').value = String(cf.quality);
+    camForm = {device: cf.device, width: cf.width, height: cf.height, fps: cf.fps};
+    renderCamDevices();
+  }
+}
+function showStrip(st) { $('#strip').value = JSON.stringify({enabled: st.enabled, brightness: st.brightness, segments: st.segments}, null, 1); }
+let mediaFiles = [];
+function renderFiles() {
+  const sel = $('#files'), keep = sel.value;
+  sel.innerHTML = mediaFiles.map(f => `<option>${esc(f)}</option>`).join('') || `<option value="">${esc(t('o.nofiles'))}</option>`;
+  if (mediaFiles.includes(keep)) sel.value = keep;
+}
+const PRESETS = {
+  rainbow: {enabled: true, brightness: 48, segments: [{start: 0, count: 100, mode: 'rainbow', speed: 24, param: 32}]},
+  red: {enabled: true, brightness: 80, segments: [{start: 0, count: 100, mode: 'breathe', color: '#ff0000', speed: 48, param: 10}]},
+  blue: {enabled: true, brightness: 80, segments: [{start: 0, count: 100, mode: 'chase', color: '#0080ff', color2: '#000008', speed: 96, param: 12}]},
+  off: {enabled: false},
+};
+
+// ---- camera picker: the cameras on the Pi with what each one can do ----
+let camDevs = null, camForm = null;
+const TEST_SIZES = [[1280, 720], [800, 600], [640, 480], [320, 240]];
+const ANY_FPS = [60, 30, 25, 20, 15, 10, 5];
+async function loadCamDevices() {
+  try { camDevs = await api('GET', '/api/camera/devices'); } catch (e) { camDevs = {devices: [], auto: null}; }
+  renderCamDevices();
+}
+const node = d => d.dev.replace('/dev/', '');
+const fpsText = f => String(Math.round(f * 100) / 100);
+function bestFormat(d) {  // what the Pi will use: the camera's MJPEG if it has one, else a color format
+  const fm = d && d.formats || [];
+  return fm.find(f => f.format === 'mjpeg') || fm.find(f => f.format !== 'gray') || fm[0] || null;
+}
+function devLabel(d) {
+  if (d.error) return t('c.dev.err', {name: d.name, node: node(d), err: d.error});
+  const f = bestFormat(d), s = f && f.sizes[0];
+  return s ? t('c.dev', {name: d.name, fmt: f.fourcc.trim(), size: `${s.width}×${s.height}`, node: node(d)}) : t('c.dev.nofmt', {name: d.name, node: node(d)});
+}
+function camDevice(path) {  // the device a selection stands for ('auto': the one the Pi picks)
+  const list = camDevs ? camDevs.devices : [];
+  return list.find(d => d.path === (path === 'auto' ? camDevs.auto : path)) || null;
+}
+function renderCamDevices() {
+  if (!camForm) return;
+  const sel = $('#c-device'), list = camDevs ? camDevs.devices : [];
+  const auto = camDevs && camDevs.auto ? camDevice('auto') : null;
+  const opts = [['auto', auto ? t('c.auto', {name: auto.name}) : t('c.auto.none')]];
+  for (const d of list) opts.push([d.path, devLabel(d)]);
+  if (camForm.device !== 'auto' && camForm.device !== 'test' && !list.some(d => d.path === camForm.device)) opts.push([camForm.device, t('c.missing', {path: camForm.device})]);
+  opts.push(['test', t('c.test')]);
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  sel.value = camForm.device;
+  renderCamSizes();
+}
+function renderCamSizes() {
+  const dev = camForm.device === 'test' ? null : camDevice(camForm.device);
+  const f = bestFormat(dev);
+  let sizes = camForm.device === 'test' || !f ? TEST_SIZES.map(([w, h]) => ({width: w, height: h, fps: []})) : f.sizes;
+  if (!sizes.some(s => s.width === camForm.width && s.height === camForm.height)) sizes = [{width: camForm.width, height: camForm.height, fps: []}, ...sizes];
+  $('#c-size').innerHTML = sizes.map(s => {
+    const top = s.fps.length ? ` (${t('c.upto', {f: fpsText(s.fps[0])})})` : '';
+    return `<option value="${s.width}x${s.height}">${s.width}×${s.height}${esc(top)}</option>`;
+  }).join('');
+  $('#c-size').value = `${camForm.width}x${camForm.height}`;
+  const cur = sizes.find(s => s.width === camForm.width && s.height === camForm.height);
+  const rates = cur && cur.fps.length ? cur.fps : ANY_FPS;
+  if (!rates.includes(camForm.fps)) camForm.fps = rates.reduce((a, r) => Math.abs(r - 30) < Math.abs(a - 30) ? r : a, rates[0]);
+  $('#c-fps').innerHTML = rates.map(r => `<option value="${r}">${fpsText(r)}</option>`).join('');
+  $('#c-fps').value = String(camForm.fps);
+  const note = [];
+  if (camDevs && !camDevs.devices.length && camForm.device !== 'test') note.push(t('c.none'));
+  if (dev && !dev.error && f && f.format !== 'mjpeg') note.push(t('c.nomjpeg'));
+  if (dev && dev.formats.length) note.push(t('c.formats', {list: dev.formats.map(x => x.fourcc.trim()).join(', ')}));
+  $('#c-devnote').textContent = note.join(' ');
+}
+// ---- microphone: the microphones on the Pi, level, listening here ----
+let micDevs = null, micForm = null, micLevel = 0;
+const micPlayer = ER.pcmPlayer('/api/mic/stream.pcm', {onLevel: p => { micLevel = Math.max(micLevel, p); }});
+async function loadMicDevices() {
+  try { micDevs = await api('GET', '/api/mic/devices'); } catch (e) { micDevs = {devices: [], auto: null}; }
+  renderMicDevices();
+}
+const micLabel = d => t(d.camera ? 'm.dev.cam' : 'm.dev', {name: d.name, pcm: d.pcm, card: d.card});
+function renderMicDevices() {
+  if (!micForm) return;
+  const list = micDevs ? micDevs.devices : [];
+  const auto = micDevs && micDevs.auto ? list.find(d => d.device === micDevs.auto) : null;
+  const opts = [['auto', auto ? t('m.auto', {name: micLabel(auto)}) : t('m.auto.none')]];
+  for (const d of list) opts.push([d.device, micLabel(d)]);
+  if (!['auto', 'test'].includes(micForm.device) && !list.some(d => d.device === micForm.device)) opts.push([micForm.device, t('m.missing', {dev: micForm.device})]);
+  opts.push(['test', t('m.test')]);
+  const sel = $('#m-device');
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  sel.value = micForm.device;
+  $('#m-rate').value = String(micForm.rate);
+  $('#m-devnote').textContent = micDevs && !list.length && micForm.device !== 'test' ? t('m.none') : '';
+}
+function renderMic() {  // with every status (1 s)
+  const m = status && status.mic;
+  if (!m) return;
+  $('#m-info').textContent = m.state === 'live' && m.active ? t('m.info', {name: m.active.name, rate: m.active.rate, n: m.clients})
+    : (m.error || camState(m.state));
+  if (!micForm) {
+    micForm = {device: m.config.device, rate: m.config.rate};
+    $('#m-enabled').checked = m.config.enabled;
+    renderMicDevices();
+  }
+}
+function micMeter() {  // listening here: the live level; else what the Pi measured (while anybody listens)
+  if (tab === 'outputs') {
+    let db = null;
+    if (micPlayer.on) { db = 20 * Math.log10(Math.max(micLevel, 1e-4)); micLevel *= 0.6; }
+    else if (status && status.mic && status.mic.level_db != null) db = status.mic.level_db;
+    $('#m-lvl').style.width = `${db == null ? 0 : Math.max(0, Math.min(100, (db + 60) / 60 * 100))}%`;
+    $('#m-db').textContent = db == null || db < -80 ? '–' : `${Math.round(db)} dB`;
+  }
+  requestAnimationFrame(micMeter);
+}
+function bindMic() {
+  $('#m-listen').addEventListener('change', e => { if (e.target.checked) micPlayer.start(micForm ? micForm.rate : 16000); else micPlayer.stop(); });
+  $('#m-refresh').addEventListener('click', loadMicDevices);
+  $('#m-device').addEventListener('change', e => { micForm.device = e.target.value; });
+  $('#m-rate').addEventListener('change', e => { micForm.rate = Number(e.target.value); });
+  $('#m-apply').addEventListener('click', async () => {
+    await api('PUT', '/api/mic', {enabled: $('#m-enabled').checked, device: micForm.device, rate: micForm.rate});
+    ER.toast(t('m.applied'), true, 2000);
+    if (micPlayer.on) { micPlayer.stop(); micPlayer.start(micForm.rate); }  // a click: may start sound at the new rate
+    loadMicDevices();
+  });
+}
+
+function bindOutputs() {
+  bindMic();
+  let bt = null;
+  $('#bri').addEventListener('input', e => { clearTimeout(bt); bt = setTimeout(() => api('PUT', '/api/matrix', {brightness: +e.target.value}), 150); });
+  $('#clamp-ind').addEventListener('change', e => api('PUT', '/api/matrix', {clamp_indicator: e.target.checked}));
+  $$('[data-scene]').forEach(b => b.addEventListener('click', () => api('PUT', '/api/matrix', {scene: {type: b.dataset.scene}})));
+  const text = sec => {
+    const body = {text: $('#t-text').value.replace(/\\n/g, '\n'), mode: $('#t-mode').value, speed: +$('#t-speed').value,
+                  color: $('#t-rainbow').checked ? 'rainbow' : $('#t-color').value};
+    if (sec) body.duration_s = sec;
+    return api('POST', '/api/text', body);
+  };
+  $('#t-show').addEventListener('click', () => text(0));
+  $('#t-temp').addEventListener('click', () => text(3));
+  $('#t-clear').addEventListener('click', () => api('DELETE', '/api/text'));
+  $$('[data-preset]').forEach(b => b.addEventListener('click', async () => showStrip(await api('PUT', '/api/strip', PRESETS[b.dataset.preset]))));
+  $('#strip-apply').addEventListener('click', async () => {
+    let cfg;
+    try { cfg = JSON.parse($('#strip').value); } catch (e) { ER.toast(t('o.badjson', {e: e.message})); return; }
+    showStrip(await api('PUT', '/api/strip', cfg));
+    ER.toast(t('o.stripsent'), true, 2000);
+  });
+  let vt = null;
+  $('#vol').addEventListener('input', e => { clearTimeout(vt); vt = setTimeout(() => api('PUT', '/api/audio', {volume: +e.target.value}), 150); });
+  $('#mute').addEventListener('change', e => api('PUT', '/api/audio', {muted: e.target.checked}));
+  $$('[data-sound]').forEach(b => b.addEventListener('click', () => api('POST', '/api/sound', {source: b.dataset.sound})));
+  $('#play').addEventListener('click', () => api('POST', '/api/media/play', {source: $('#files').value, loop: $('#loop').checked}));
+  $('#stop').addEventListener('click', () => api('POST', '/api/media/stop'));
+  $('#c-preview').addEventListener('change', camPreview);
+  $('#c-refresh').addEventListener('click', loadCamDevices);
+  $('#c-device').addEventListener('change', e => {
+    camForm.device = e.target.value;
+    // another camera: keep the size if it has it, else the largest one not bigger, else its smallest (as the Pi does)
+    const f = camForm.device === 'test' ? null : bestFormat(camDevice(camForm.device));
+    if (f && f.sizes.length && !f.sizes.some(s => s.width === camForm.width && s.height === camForm.height)) {
+      const area = camForm.width * camForm.height, fit = f.sizes.filter(s => s.width * s.height <= area);
+      const s = fit.length ? fit[0] : f.sizes[f.sizes.length - 1];  // sizes come largest first
+      camForm.width = s.width; camForm.height = s.height;
+    }
+    renderCamSizes();
+  });
+  $('#c-size').addEventListener('change', e => { [camForm.width, camForm.height] = e.target.value.split('x').map(Number); renderCamSizes(); });
+  $('#c-fps').addEventListener('change', e => { camForm.fps = Number(e.target.value); });
+  $('#c-apply').addEventListener('click', async () => {
+    await api('PUT', '/api/camera', {enabled: $('#c-enabled').checked, device: camForm.device, width: camForm.width, height: camForm.height,
+      fps: camForm.fps, rotate: +$('#c-rotate').value, flip: $('#c-flip').checked, quality: +$('#c-quality').value});
+    ER.toast(t('c.applied'), true, 2000);
+    $('#campre').removeAttribute('src');
+    camPreview();
+    loadCamDevices();
+  });
+}
+
+// =============================================================================================== start
+async function init() {
+  applyStatic();
+  $$('.lang button').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+  rules = await api('GET', '/api/score/rules');
+  buildBoards();
+  bindBoards();
+  applyScore(await api('GET', '/api/score'));  // before any button can be used
+  bindMatch();
+  bindOutputs();
+  showTab(location.hash.slice(1) || 'match');
+  mediaFiles = (await api('GET', '/api/media')).files;
+  renderFiles();
+  (await api('GET', '/api/debug/logs?limit=150')).logs.forEach(onLog);
+  (await api('GET', '/api/debug/events?limit=150')).events.forEach(onEvent);
+  const tk = await api('GET', '/api/debug/tasks');
+  if (tk.tasks.length) renderTasks(tk);
+  Object.assign(vars, (await api('GET', '/api/debug/vars')).values);
+  live(null, {
+    status: s => {
+      status = s;
+      if (s.mcu && s.mcu.online) {
+        hist.vin.push(s.mcu.vin_mv / 1000); hist.cpu.push(s.mcu.cpu_percent);
+        for (const h of Object.values(hist)) if (h.length > 120) h.shift();
+      }
+      renderPills(); renderTiles(); renderOutputs(); renderMic();
+    },
+    score: applyScore,
+    robot: r => { robot = r; robotDog.beat(); if (tab === 'robot') renderRobot(); },
+    vars: v => { Object.assign(vars, v.values); renderVars(false); },
+    tasks: renderTasks,
+    log: onLog,
+    event: onEvent,
+  }, ok => { piOk = ok; renderPills(); });
+  setInterval(tickClock, 200);
+  setInterval(renderPills, 1000);
+  $('#var-filter').addEventListener('input', () => renderVars(true));
+  previewLoop();
+  micMeter();
+}
+init().catch(e => { console.error(e); ER.toast(t('load.fail')); setTimeout(() => location.reload(), 4000); });
+</script>
+</body>
+</html>

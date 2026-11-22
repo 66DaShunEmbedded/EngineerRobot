@@ -33,7 +33,7 @@ MANIFEST = os.path.join(HERE, ".deploy_manifest.json")
 SKIP_DIRS = {"__pycache__", ".venv", "venv", "data", ".idea", ".git", ".pytest_cache"}
 SKIP_FILES = {"config.json", "deploy.py", ".deploy_manifest.json"}
 TEXT_SUFFIXES = {".py", ".sh", ".service", ".json", ".md", ".txt", ".html", ".js", ".css", ".cfg", ".ini"}
-ASSET_DIRS = ("sounds/", "fonts/")  # kept on the Pi between deploys: upload only what changed
+ASSET_DIRS = ("sounds/", "fonts/", "media/")  # kept on the Pi between deploys: upload only what changed
 
 
 def files():

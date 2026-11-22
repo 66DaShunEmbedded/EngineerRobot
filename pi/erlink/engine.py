@@ -7,6 +7,9 @@ Engine: owns the MCU link.
 - Detects MCU (re)boots from INFO (new boot_id / uptime going backwards) -> startup sound.
 - Keeps the LED strip configuration in sync (INFO.strip_crc), sends it again after an MCU reboot.
 - Collects the debug channel (watch variables, logs, task stats) into the DebugStore.
+- Display content: temporary scene (text / score message) > media video > idle scene, plus the clamp state
+  in the top-left corner (except while media plays).
+- Owns the match score board (score.py) and the USB camera (camera.py) for the dashboard.
 """
 
 import logging
@@ -18,11 +21,14 @@ from fractions import Fraction
 
 from . import protocol as P
 from .audio import Clip, Mixer, chime, load_clip
+from .camera import Camera
 from .config import resolve
 from .debugstore import DebugStore
 from .link import SerialLink
-from .matrix import Encoder, Layout, Scene, make_scene
+from .matrix import Encoder, Layout, Scene, make_scene, parse_color
 from .media import MediaPlayer, find_ffmpeg
+from .mic import Microphone
+from .score import ScoreBoard
 from .strip import StripConfig
 
 log = logging.getLogger("erlink.engine")
@@ -64,6 +70,9 @@ class Engine:
             self.ffmpeg = None
         cfg["media"]["ffmpeg"] = self.ffmpeg
 
+        # match score (dashboard), shown on the display by the "score" scene
+        self.score = ScoreBoard(state, on_change=lambda snap: self.debug.publish("score", snap))
+
         # matrix
         mcfg = cfg["matrix"]
         self.layout = Layout(mcfg)
@@ -72,12 +81,21 @@ class Engine:
         self.font = mcfg.get("font")
         self.scene = Scene(self.layout)
         try:
-            self.scene = make_scene(self.layout, state.get("scene", cfg["scene"]), self.font)
+            self.scene = self._make_scene(state.get("scene", cfg["scene"]))
         except (ValueError, RuntimeError, OSError) as e:
             log.warning("idle scene: %s", e)
-        self.overlay = None   # temporary text (text.py) shown over media video and the idle scene
+        self.overlay = None   # temporary scene (text / score message) over media video and the idle scene
         self.last_rgb = None  # last frame sent, before gamma / brightness (preview)
         self.matrix_current_a = 0.0
+        ci = mcfg["clamp_indicator"]
+        self.clamp_size = max(1, int(ci.get("size", 3)))
+        self.clamp_colors = {k: (bytes(parse_color(ci[k])) if ci.get(k) else None)
+                             for k in ("open", "moving", "closed", "offline")}
+        self.clamp_indicator = bool(state.get("clamp_indicator", ci.get("enabled", True)))
+
+        # USB camera and microphone for the pages (each runs only while somebody watches / listens)
+        self.camera = Camera(cfg["camera"], self.ffmpeg, state)
+        self.mic = Microphone(cfg["mic"], self.ffmpeg, state, camera=self.camera)
 
         # audio
         acfg = cfg["audio"]
@@ -132,6 +150,8 @@ class Engine:
     def start(self):
         self.link.start()
         self.thread.start()
+        self.camera.start()
+        self.mic.start()
         threading.Thread(target=self._startup_samples, args=(36000,), daemon=True).start()  # warm the cache
 
     def shutdown(self):
@@ -140,6 +160,8 @@ class Engine:
             self.cv.notify_all()
         self.thread.join(timeout=3.0)  # the pump ends the stream with an END packet
         self.stop_media()
+        self.camera.close()
+        self.mic.close()
         self.link.close()
 
     # =================================================================================================
@@ -402,16 +424,8 @@ class Engine:
                 now = time.monotonic()
 
                 # ---- build the next packet first, so it leaves the moment a buffer is free ----
-                # display: temporary text > media video > idle scene (media audio keeps playing)
                 frame, audio, gain = self._next_media()
-                ov = self.overlay
-                if ov is not None:
-                    if ov.finished(now):
-                        self._end_overlay(ov, "done")
-                    else:
-                        frame = ov.frame(now)
-                if frame is None:
-                    frame = self.scene.frame(now)
+                frame = self._compose(now, frame)
                 self.last_rgb = frame
                 flags = P.PKT_FLAG_END if end else 0
                 wire = b""
@@ -480,6 +494,57 @@ class Engine:
                 log.warning("stream stopped: %s", why)
             elif why:
                 log.info("stream stopped: %s", why)
+
+    # =================================================================================================
+    # display content
+    # =================================================================================================
+    def _make_scene(self, params):
+        return make_scene(self.layout, params, self.font, score=self.score)  # raises ValueError / RuntimeError
+
+    def _compose(self, now, media_frame=None):
+        """The frame to show: temporary scene > media video > idle scene (media audio keeps playing), with
+        the clamp indicator on top"""
+        frame = media_frame
+        ov = self.overlay
+        if ov is not None:
+            if ov.finished(now):
+                self._end_overlay(ov, "done")
+            else:
+                frame = ov.frame(now)
+        if frame is None:
+            frame = self.scene.frame(now)
+        return self._clamp_corner(frame)
+
+    def clamp_color(self):
+        """Indicator color of the clamp state (bytes r g b), None = nothing to show"""
+        r = self.debug.robot_snapshot()
+        c = r.get("clamp") if r else None
+        if c is None or time.time() - r["time"] > 1.5:  # no fresh data: MCU off / not sending
+            return None
+        state = c["state"]
+        return self.clamp_colors["moving" if state in ("opening", "closing") else state] \
+            if state in ("open", "closed", "opening", "closing", "offline") else None
+
+    def _clamp_corner(self, frame):
+        """Clamp state as a square in the top-left corner: green open, yellow moving, red closed.
+        Not while media plays (music / video uses the whole display)."""
+        if not self.clamp_indicator or self.player is not None:
+            return frame
+        rgb = self.clamp_color()
+        if rgb is None:
+            return frame
+        fw = self.layout.frame_w
+        n = min(self.clamp_size, fw, self.layout.frame_h)
+        buf = bytearray(frame)
+        for y in range(n):
+            i = y * fw * 3
+            buf[i:i + n * 3] = rgb * n
+        return bytes(buf)
+
+    def set_clamp_indicator(self, enabled):
+        self.clamp_indicator = bool(enabled)
+        self.state.set("clamp_indicator", self.clamp_indicator)
+        return self.clamp_indicator
 
     # =================================================================================================
     # media
@@ -586,10 +651,15 @@ class Engine:
     # settings (API)
     # =================================================================================================
     def set_scene(self, params):
-        if params.get("type") == "text":  # same rules as POST /api/text (temporary with duration_s / loops)
+        """Idle content, or with duration_s (text: also loops) a temporary scene over everything"""
+        if params.get("type") == "text":  # same rules as POST /api/text
             self.show_text({k: v for k, v in params.items() if k != "type"})
             return self.scene.describe()
-        scene = make_scene(self.layout, params, self.font)  # raises ValueError / RuntimeError
+        scene = self._make_scene(params)
+        if scene.temporary:
+            self.overlay = scene
+            self.debug.add_event("overlay", **scene.info())
+            return scene.describe()
         self.scene = scene
         self.state.set("scene", scene.describe())
         return scene.describe()
@@ -614,10 +684,10 @@ class Engine:
         return {"text": scene.text, **scene.info()}
 
     def clear_text(self):
-        """Remove the temporary message; persistent text goes back to 'off'"""
+        """Remove the temporary message (text or score); persistent text goes back to 'off'"""
         ov, self.overlay = self.overlay, None
         if ov is not None:
-            self.debug.add_event("text_end", reason="cleared")
+            self.debug.add_event("overlay_end", type=ov.kind, reason="cleared")
         if self.scene.kind == "text":
             self.scene = Scene(self.layout)
             self.state.set("scene", {"type": "off"})
@@ -626,7 +696,7 @@ class Engine:
     def _end_overlay(self, ov, why):
         if self.overlay is ov:
             self.overlay = None
-            self.debug.add_event("text_end", reason=why)
+            self.debug.add_event("overlay_end", type=ov.kind, reason=why)
 
     def text_status(self):
         ov = self.overlay
@@ -640,9 +710,7 @@ class Engine:
         from PIL import Image
         rgb = self.last_rgb if self.streaming else None
         if rgb is None:  # not streaming: render the current content on demand
-            now = time.monotonic()
-            ov = self.overlay
-            rgb = ov.frame(now) if ov is not None and not ov.finished(now) else self.scene.frame(now)
+            rgb = self._compose(time.monotonic())
         w, h = self.layout.frame_w, self.layout.frame_h
         scale = max(1, min(32, int(scale)))
         img = Image.frombytes("RGB", (w, h), bytes(rgb)).resize((w * scale, h * scale), Image.Resampling.NEAREST)
@@ -737,7 +805,10 @@ class Engine:
             "matrix": {"width": self.layout.width, "height": self.layout.height,
                        "brightness": self.encoder.brightness, "max_brightness": self.encoder.max_brightness,
                        "current_a": round(self.matrix_current_a, 2), "scene": self.scene.describe(),
-                       "text_overlay": None if self.overlay is None else self.overlay.info()},
+                       "overlay": None if self.overlay is None else self.overlay.info(),
+                       "clamp_indicator": self.clamp_indicator},
             "audio": self.audio_status(),
             "strip": self.strip_status(),
+            "camera": self.camera.status(),
+            "mic": self.mic.status(),
         }

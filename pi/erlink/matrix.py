@@ -150,18 +150,33 @@ class Encoder:
 # image (layout.frame_w x layout.frame_h); the encoder maps it onto the LEDs.
 # =====================================================================================================
 class Scene:
+    """With "duration_s" a scene is temporary: shown over everything, then the previous content returns"""
+
     kind = "off"
 
     def __init__(self, layout, params=None):
         self.layout = layout
         self.params = dict(params or {})
         self.black = bytes(layout.frame_size)
+        d = self.params.get("duration_s")
+        self.duration_s = float(d) if d not in (None, "", 0) else None
+        self.t0 = time.monotonic()
 
     def frame(self, now):
         return self.black
 
     def describe(self):
         return {"type": self.kind, **self.params}
+
+    @property
+    def temporary(self):
+        return self.duration_s is not None
+
+    def finished(self, now):
+        return self.duration_s is not None and now - self.t0 >= self.duration_s
+
+    def info(self):
+        return {"type": self.kind, "temporary": self.temporary, "duration_s": self.duration_s}
 
 
 class SolidScene(Scene):
@@ -231,16 +246,19 @@ class ImageScene(Scene):
         return self.frames[-1]
 
 
-SCENES = ("off", "solid", "text", "image")
+SCENES = ("off", "solid", "text", "image", "score")
 
 
-def make_scene(layout, params, font_path=None):
-    """Scene from its JSON description: off / solid / text (erlink/text.py) / image"""
+def make_scene(layout, params, font_path=None, score=None):
+    """Scene from its JSON description: off / solid / text (erlink/text.py) / image / score (erlink/score.py)"""
     params = dict(params or {"type": "off"})
     kind = params.pop("type", "off")
     if kind == "text":
         from .text import TextScene  # imported here: text.py builds on this module
         return TextScene(layout, params, font_path)
+    if kind == "score":
+        from .score import ScoreScene
+        return ScoreScene(layout, params, score)
     if kind == "solid":
         return SolidScene(layout, params)
     if kind == "image":

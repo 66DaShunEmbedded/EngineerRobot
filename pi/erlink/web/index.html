@@ -3,184 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ER Pi link</title>
+<meta name="theme-color" content="#2c2d30">
+<title>ER dashboard</title>
+<link rel="stylesheet" href="/app.css">
 <style>
-  :root { --bg:#14161a; --card:#1d2026; --line:#2c3038; --fg:#d8dce3; --dim:#8a919e; --ok:#3ccf7a; --bad:#ff5d5d; --warn:#f0b43c; --acc:#4aa8ff; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif; }
-  header { display:flex; flex-wrap:wrap; gap:18px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:1; }
-  header b { font-size:16px; }
-  .kv { color:var(--dim); } .kv span { color:var(--fg); font-variant-numeric:tabular-nums; }
-  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--bad); margin-right:6px; vertical-align:middle; }
-  .dot.on { background:var(--ok); }
-  main { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:12px; padding:12px; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; min-width:0; }
-  h2 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); font-weight:600; }
-  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-  td { padding:2px 4px; border-bottom:1px solid var(--line); } td:last-child { text-align:right; }
-  .scroll { max-height:300px; overflow:auto; }
-  .log div { white-space:pre-wrap; font:12px/1.35 ui-monospace, monospace; border-bottom:1px solid var(--line); padding:1px 0; }
-  .warn { color:var(--warn); } .error { color:var(--bad); }
-  textarea { width:100%; height:170px; background:#111317; color:var(--fg); border:1px solid var(--line); border-radius:6px; font:12px ui-monospace, monospace; }
-  input, select, button { background:#111317; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 8px; font:inherit; }
-  button { cursor:pointer; } button:hover { border-color:var(--acc); }
-  .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:6px 0; }
-  #msg { color:var(--warn); min-height:1.2em; }
+  body { min-height: 100vh; display: grid; place-items: center; background: var(--fence); color: var(--paper); padding: 20px; }
+  .wrap { width: min(880px, 100%); }
+  h1 { font-size: 28px; font-weight: 600; margin: 0 0 4px; }
+  p.lead { color: var(--paper-2); margin: 0 0 22px; font-size: 16px; }
+  .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .roles a { display: block; padding: 20px 22px 22px; background: var(--fence-2); color: var(--paper); text-decoration: none; border-radius: var(--r);
+    border-top: var(--tape) solid var(--paper-2); min-height: 170px; }
+  .roles a:hover { background: #45484d; }
+  .roles a.op { border-top-color: var(--good); }
+  .roles a.mon { border-top-color: var(--yellow); }
+  .roles b { display: block; font-size: 30px; font-weight: 600; margin-bottom: 6px; }
+  .roles span { color: var(--paper-2); font-size: 16px; }
+  .status { margin-top: 18px; color: var(--paper-2); font-size: 15px; display: flex; gap: 18px; flex-wrap: wrap; }
+  .status span { display: inline-flex; align-items: center; gap: 6px; }
+  @media (max-width: 640px) { .roles { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
-<header>
-  <b>ER Pi link</b>
-  <span class="kv"><i id="dot" class="dot"></i><span id="online">offline</span></span>
-  <span class="kv">boot <span id="boot">-</span></span>
-  <span class="kv">up <span id="uptime">-</span></span>
-  <span class="kv">input <span id="vin">-</span></span>
-  <span class="kv">MCU CPU <span id="cpu">-</span></span>
-  <span class="kv">stream <span id="stream">-</span></span>
-  <span class="kv">underruns <span id="under">-</span></span>
-  <span class="kv">errors <span id="errors">-</span></span>
-  <span id="msg"></span>
-</header>
-<main>
-  <section><h2>Robot</h2><table id="robot"></table></section>
-  <section><h2>Watch variables</h2><div class="scroll"><table id="vars"></table></div></section>
-  <section><h2>Tasks (stack free / CPU)</h2><table id="tasks"></table></section>
-  <section><h2>MCU log</h2><div id="log" class="scroll log"></div></section>
-  <section><h2>Events</h2><div id="events" class="scroll log"></div></section>
-  <section><h2>LED strip</h2>
-    <div class="row">
-      <button onclick="preset('rainbow')">rainbow</button><button onclick="preset('red')">red breathe</button>
-      <button onclick="preset('blue')">blue chase</button><button onclick="preset('off')">off</button>
-      <span id="strip-sync" class="kv"></span>
-    </div>
-    <textarea id="strip"></textarea>
-    <div class="row"><button onclick="applyStrip()">apply</button></div>
-  </section>
-  <section><h2>Display</h2>
-    <img id="preview" alt="display preview" style="width:100%; image-rendering:pixelated; background:#000; border-radius:4px">
-    <div class="row">brightness <input id="bri" type="range" min="0" max="0.3" step="0.005" oninput="setBri(this.value)"> <span id="bri-v"></span></div>
-    <div class="row"><input id="text" placeholder="text (\n = new line)" value="ENGINEER" style="flex:1">
-      <input id="tcolor" type="color" value="#00c8ff"><label><input id="rainbow" type="checkbox"> rainbow</label></div>
-    <div class="row"><select id="tmode"><option>auto</option><option>static</option><option>scroll</option><option>blink</option><option>lines</option></select>
-      speed <input id="tspeed" type="number" value="24" min="1" style="width:4em">
-      <button onclick="showText(0)">show</button><button onclick="showText(3)">show 3 s</button>
-      <button onclick="api('DELETE','/api/text')">clear</button><button onclick="scene({type:'off'})">off</button></div>
-    <div class="row kv">scene <span id="scene">-</span> · current <span id="amps">-</span></div>
-  </section>
-  <section><h2>Media &amp; audio</h2>
-    <div class="row"><select id="files"></select><label><input id="loop" type="checkbox"> loop</label>
-      <button onclick="play()">play</button><button onclick="api('POST','/api/media/stop')">stop</button></div>
-    <div class="row kv">playing <span id="playing">-</span></div>
-    <div class="row">volume <input id="vol" type="range" min="0" max="2" step="0.05" oninput="api('PUT','/api/audio',{volume:+this.value})">
-      <button onclick="api('POST','/api/sound',{source:'startup'})">startup sound</button>
-      <button onclick="api('POST','/api/sound',{source:'chime'})">chime</button></div>
-  </section>
-</main>
+<div class="wrap">
+  <h1>Engineer robot</h1>
+  <p class="lead">Pick the screen for your job in the match.</p>
+  <div class="roles">
+    <a class="op" href="/operator"><b>Operator</b><span>Robot camera, clamp and arm, match clock and score. For the driver with the remote.</span></a>
+    <a class="mon" href="/monitor"><b>Monitor</b><span>Score calculator, robot health, system statistics, display, sound and camera settings.</span></a>
+  </div>
+  <div class="status" id="status"><span><i class="dot"></i>Connecting to the Pi…</span></div>
+</div>
+<script src="/app.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const val = id => $(id).value;
-async function api(method, path, body) {
-  try {
-    const r = await fetch(path, {method, headers:{'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : undefined});
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || r.status);
-    $('msg').textContent = '';
-    return j;
-  } catch (e) { $('msg').textContent = e.message; throw e; }
-}
-const fmtTime = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
-const fmtVal = v => typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(3) : String(v);
-const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;'}[c]));
-
-const vars = {};
-function renderVars() {
-  $('vars').innerHTML = Object.keys(vars).sort().map(k => `<tr><td>${esc(k)}</td><td>${esc(fmtVal(vars[k]))}</td></tr>`).join('');
-}
-function addLine(el, html, cls) {
-  const d = document.createElement('div'); d.innerHTML = html; if (cls) d.className = cls;
-  el.prepend(d); while (el.children.length > 300) el.lastChild.remove();
-}
-function onLog(l) { addLine($('log'), `${new Date(l.time * 1000).toLocaleTimeString()} ${esc(l.text)}`, l.level); }
-function onEvent(e) {
-  const {seq, time, kind, ...rest} = e;
-  addLine($('events'), `${new Date(time * 1000).toLocaleTimeString()} <b>${esc(kind)}</b> ${esc(JSON.stringify(rest))}`);
-}
-function onRobot(r) {
-  const row = (k, v, cls) => `<tr><td>${k}</td><td class="${cls || ''}">${esc(v ?? '-')}</td></tr>`;
-  const c = r.clamp, a = r.arm, rc = r.remote;
-  let h = '';
-  if (c) h += row('clamp', `${c.state} (${c.command})`, {offline: 'error', closed: '', closing: 'warn', opening: 'warn'}[c.state])
-    + row('clamp position / speed', `${c.position_deg} ° / ${c.speed_rpm} rpm`)
-    + row('clamp current / temp', `${c.current_a} A / ${c.temperature_c} °C`);
-  if (a) h += row('pitch (target)', `${a.pitch_deg} ° (${a.pitch_target_deg} °)`, a.pitch_online ? '' : 'error')
-    + row('roll (target)', `${a.roll_deg} ° (${a.roll_target_deg} °)`, a.roll_online ? '' : 'error')
-    + row('attitude / pitch motor', `${a.attitude} / ${a.pitch_motor_state}`);
-  if (rc) h += row('remote', `${rc.state}${rc.enabled ? ', enabled' : ''}`, rc.state === 'ok' ? '' : 'warn');
-  $('robot').innerHTML = h;
-}
-function onTasks(t) {
-  $('tasks').innerHTML = t.tasks.map(x => `<tr><td>${esc(x.name)}</td><td>${x.stack_free_bytes} B</td><td>${x.cpu_percent.toFixed(1)} %</td></tr>`).join('')
-    + `<tr><td><b>total</b></td><td></td><td><b>${t.cpu_percent.toFixed(1)} %</b></td></tr>`;
-}
-let stripLoaded = false;
-function onStatus(s) {
-  const m = s.mcu, on = m && m.online;
-  $('dot').className = 'dot' + (on ? ' on' : '');
-  $('online').textContent = s.link.connected ? (on ? 'online' : 'MCU off') : 'no serial port';
-  $('boot').textContent = m ? m.boot_id.toString(16).padStart(4, '0') : '-';
-  $('uptime').textContent = m ? fmtTime(m.uptime_ms) : '-';
-  $('vin').textContent = m ? `${(m.vin_mv / 1000).toFixed(1)} V ${m.power_name}` : '-';
-  $('cpu').textContent = m ? `${m.cpu_percent.toFixed(1)} %` : '-';
-  $('stream').textContent = s.stream.active ? `${s.stream.fps} fps` : 'stopped';
-  $('under').textContent = s.stream.mcu_underruns ?? '-';
-  $('errors').textContent = m ? `${m.rx_errors} rx / ${m.led_underruns} led` : '-';
-  $('scene').textContent = JSON.stringify(s.matrix.scene);
-  $('amps').textContent = `${s.matrix.current_a} A`;
-  if (document.activeElement !== $('bri')) { $('bri').value = s.matrix.brightness; $('bri-v').textContent = s.matrix.brightness; }
-  if (document.activeElement !== $('vol')) $('vol').value = s.audio.volume;
-  const p = s.media.playing;
-  $('playing').textContent = p ? `${p.source} ${p.position_s.toFixed(1)} s` : (s.media.queued ? 'queued' : '-');
-  $('strip-sync').textContent = s.strip.in_sync ? 'in sync' : 'not on the MCU yet';
-  if (!stripLoaded) { stripLoaded = true; showStrip(s.strip); }
-}
-function showStrip(st) { $('strip').value = JSON.stringify({enabled: st.enabled, brightness: st.brightness, segments: st.segments}, null, 1); }
-async function applyStrip() { showStrip(await api('PUT', '/api/strip', JSON.parse($('strip').value))); }
-const PRESETS = {
-  rainbow: {enabled:true, brightness:48, segments:[{start:0, count:100, mode:'rainbow', speed:24, param:32}]},
-  red: {enabled:true, brightness:80, segments:[{start:0, count:100, mode:'breathe', color:'#ff0000', speed:48, param:10}]},
-  blue: {enabled:true, brightness:80, segments:[{start:0, count:100, mode:'chase', color:'#0080ff', color2:'#000008', speed:96, param:12}]},
-  off: {enabled:false},
-};
-async function preset(name) { showStrip(await api('PUT', '/api/strip', PRESETS[name])); }
-let briTimer;
-function setBri(v) { $('bri-v').textContent = v; clearTimeout(briTimer); briTimer = setTimeout(() => api('PUT', '/api/matrix', {brightness: +v}), 150); }
-const scene = s => api('PUT', '/api/matrix', {scene: s});
-function showText(seconds) {
-  const body = {text: val('text').replace(/\\n/g, '\n'), mode: val('tmode'), speed: +val('tspeed'),
-                color: $('rainbow').checked ? 'rainbow' : val('tcolor')};
-  if (seconds) body.duration_s = seconds;
-  api('POST', '/api/text', body);
-}
-setInterval(() => { if (!document.hidden) $('preview').src = `/api/matrix/preview.png?scale=8&t=${Date.now()}`; }, 250);
-const play = () => api('POST', '/api/media/play', {source: val('files'), loop: $('loop').checked});
-
-async function init() {
-  const media = await api('GET', '/api/media');
-  $('files').innerHTML = media.files.map(f => `<option>${esc(f)}</option>`).join('') || '<option value="">(no files in data/media)</option>';
-  (await api('GET', '/api/debug/logs?limit=100')).logs.forEach(onLog);
-  (await api('GET', '/api/debug/events?limit=100')).events.forEach(onEvent);
-  const t = await api('GET', '/api/debug/tasks'); if (t.tasks.length) onTasks(t);
-  Object.assign(vars, (await api('GET', '/api/debug/vars')).values); renderVars();
-  const es = new EventSource('/api/events');
-  es.addEventListener('status', e => onStatus(JSON.parse(e.data)));
-  es.addEventListener('vars', e => { Object.assign(vars, JSON.parse(e.data).values); renderVars(); });
-  es.addEventListener('robot', e => onRobot(JSON.parse(e.data)));
-  es.addEventListener('log', e => onLog(JSON.parse(e.data)));
-  es.addEventListener('event', e => onEvent(JSON.parse(e.data)));
-  es.addEventListener('tasks', e => onTasks(JSON.parse(e.data)));
-  es.onerror = () => { $('dot').className = 'dot'; $('online').textContent = 'API unreachable'; };
-}
-init();
+'use strict';
+ER.live(['status'], {
+  status: s => {
+    const m = s.mcu, on = m && m.online;
+    ER.$('#status').innerHTML = [
+      ['good', 'Pi online'],
+      [!s.link.connected ? 'critical' : on ? 'good' : 'warning', !s.link.connected ? 'No USB link to the robot' : on ? `Robot on, ${(m.vin_mv / 1000).toFixed(1)} V` : 'Robot power off'],
+      [s.camera.state === 'live' ? 'good' : s.camera.state === 'error' ? 'critical' : '', `Camera ${s.camera.state}`],
+    ].map(([c, t]) => `<span><i class="dot ${c}"></i>${ER.esc(t)}</span>`).join('');
+  },
+}, ok => { if (!ok) ER.$('#status').innerHTML = '<span><i class="dot critical"></i>No connection to the Pi</span>'; });
 </script>
 </body>
 </html>

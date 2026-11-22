@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2c2d30">
+<title>Operator · ER</title>
+<link rel="stylesheet" href="/app.css">
+<style>
+  body { background: var(--fence); color: var(--paper); height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+  .muted { color: var(--paper-2); }
+
+  /* ---- top: score, clock, health ---- */
+  header { display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: stretch; gap: 0; background: #232427; border-bottom: 1px solid var(--fence-2); }
+  .team { display: flex; align-items: center; gap: 12px; padding: 6px 16px; min-width: 0; }
+  .team.red { justify-content: flex-end; border-left: var(--tape) solid var(--red); }
+  .team.blue { border-right: var(--tape) solid var(--blue); }
+  .team .name { font-size: 17px; color: var(--paper-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .team .score { font-size: 46px; line-height: 1; }
+  .team .us { font-size: 12px; padding: 1px 6px; border: 1px solid var(--paper-2); border-radius: 2px; color: var(--paper); }
+  .team.lead .score { color: #fff; } .team:not(.lead) .score { color: var(--paper-2); }
+  .clock { text-align: center; padding: 4px 22px 6px; min-width: 230px; background: var(--fence); }
+  .clock .time { font-size: 44px; line-height: 1.05; }
+  .clock .phase { font-size: 14px; color: var(--paper-2); }
+  .clock .phase b { color: var(--paper); font-weight: 600; }
+  .clock.warn { background: #4a3a0c; } .clock.warn .phase b { color: var(--warning); }
+  .clock.warn .time { animation: blink 1s steps(2, start) infinite; }
+  @keyframes blink { 50% { opacity: .55; } }
+  .bars { display: flex; gap: 2px; height: 5px; margin-top: 4px; }
+  .bars i { display: block; height: 100%; background: var(--fence-3); position: relative; overflow: hidden; }
+  .bars i b { position: absolute; inset: 0 auto 0 0; background: var(--paper-2); }
+  .health { display: flex; align-items: center; gap: 14px; padding: 0 14px; font-size: 14px; white-space: nowrap; border-left: 1px solid var(--fence-2); }
+  .health span { display: inline-flex; align-items: center; gap: 6px; }
+  .health button { background: none; border: 1px solid var(--fence-3); color: var(--paper-2); border-radius: var(--r); padding: 4px 8px; cursor: pointer; }
+  #snd { display: inline-flex; align-items: center; gap: 6px; }
+  #snd.on { color: var(--paper); border-color: var(--good); }
+  #snd.wait { color: var(--warning); border-color: var(--warning); }
+  #snd svg { width: 16px; height: 16px; }
+  #snd:not(.on) .waves { display: none; }
+  #snd .lvl { display: inline-block; position: relative; width: 34px; height: 6px; background: var(--fence-2); }
+  #snd .lvl b { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--good); }
+
+  /* ---- cockpit ---- */
+  main { display: grid; grid-template-columns: minmax(190px, 17vw) 1fr minmax(190px, 17vw); min-height: 0; }
+  .side { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: hidden; }
+  .side h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--paper-2); }
+  .view { position: relative; background: #000; min-height: 0; overflow: hidden; display: grid; place-items: center; }
+  .view img { display: block; max-width: none; transform-origin: center; background: #111; }
+  .view .nosignal { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--paper-2);
+    background: repeating-linear-gradient(135deg, #1b1c1e 0 14px, #222326 14px 28px); font-size: 18px; }
+  .view .nosignal b { display: block; color: var(--paper); font-size: 24px; font-weight: 600; margin-bottom: 4px; }
+  .view .camtag { position: absolute; right: 8px; bottom: 8px; font-size: 12px; color: var(--paper-2); background: rgba(0, 0, 0, .55); padding: 2px 6px; border-radius: 2px; }
+
+  /* clamp: the one loud element */
+  .clamp { --c: var(--fence-3); border-left: 10px solid var(--c); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, transparent), transparent 70%); }
+  .clamp[data-state=open] { --c: var(--good); }
+  .clamp[data-state=opening], .clamp[data-state=closing] { --c: var(--warning); }
+  .clamp[data-state=closed] { --c: #e0352b; }
+  .clamp svg { width: 100%; max-height: 32vh; color: var(--c); }
+  .clamp .jaw { transition: transform .25s ease-out; transform-box: view-box; }
+  .clamp .word { font-size: 44px; line-height: 1; color: #fff; }
+  .clamp .cmd { font-size: 15px; color: var(--paper-2); margin-top: 4px; }
+  dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 15px; }
+  dl.kv dt { color: var(--paper-2); } dl.kv dd { margin: 0; text-align: right; }
+
+  /* arm */
+  .dial { display: grid; grid-template-columns: minmax(80px, 128px) 1fr; gap: 12px; align-items: center; }
+  .dial svg { width: 100%; height: auto; aspect-ratio: 1; }
+  .dial .val { font-size: 42px; line-height: 1; color: #fff; }
+  .dial .sub { font-size: 14px; color: var(--paper-2); }
+  .dial .link { transition: transform .15s linear; transform-box: view-box; transform-origin: 50px 50px; }
+  .preset { font-size: 16px; } .preset b { font-size: 26px; color: #fff; }
+
+  /* ---- bottom: warnings, wheels ---- */
+  footer { display: flex; align-items: center; gap: 16px; padding: 8px 14px; background: #232427; border-top: 1px solid var(--fence-2); min-height: 52px; }
+  .alerts { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
+  .alert { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: var(--r); font-size: 16px; background: var(--fence-2); }
+  .alert.critical { background: var(--critical); color: #fff; }
+  .alert.warning { background: var(--warning); color: #1c1d1f; }
+  .alert.quiet { background: none; color: var(--paper-2); padding-left: 0; }
+  .wheels { display: grid; grid-template-columns: repeat(2, 64px); gap: 3px 10px; font-size: 12px; color: var(--paper-2); }
+  .wheel { display: grid; grid-template-columns: 18px 1fr; align-items: center; gap: 4px; }
+  .wheel i { display: block; height: 7px; background: var(--fence-2); position: relative; }
+  .wheel i b { position: absolute; top: 0; bottom: 0; background: var(--paper-2); }
+
+  @media (max-width: 900px), (orientation: portrait) {
+    body { height: auto; overflow: auto; }
+    header { grid-template-columns: 1fr auto 1fr; }
+    .health { grid-column: 1 / -1; border-left: none; border-top: 1px solid var(--fence-2); padding: 6px 12px; flex-wrap: wrap; }
+    .team .score { font-size: 34px; } .clock .time { font-size: 34px; } .clock { min-width: 150px; padding: 4px 10px; }
+    .team .name { display: none; }
+    main { grid-template-columns: 1fr 1fr; }
+    .view { grid-column: 1 / -1; order: -1; aspect-ratio: 4 / 3; }
+    .clamp svg { max-height: 150px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="team red" id="t-red"><span class="name" id="n-red">Red</span><span class="us" id="us-red" hidden>us</span><span class="score num" id="s-red">0</span></div>
+  <div class="clock" id="clock">
+    <div class="time num tab" id="time">3:50</div>
+    <div class="phase" id="phase"><b>Ready</b></div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div class="team blue" id="t-blue"><span class="score num" id="s-blue">0</span><span class="us" id="us-blue" hidden>us</span><span class="name" id="n-blue">Blue</span></div>
+  <div class="health">
+    <span title="Dashboard connection to the Pi"><i class="dot" id="h-pi"></i>Pi</span>
+    <span title="Robot controller (MCU) power and link"><i class="dot" id="h-mcu"></i><span id="h-mcu-t">Robot</span></span>
+    <span title="Remote receiver"><i class="dot" id="h-rc"></i>Remote</span>
+    <span title="Robot input voltage" class="num" id="h-vin">– V</span>
+    <button id="snd" type="button" title="Sound from the robot's microphone (M)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+        <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <span id="snd-t">Sound off</span><i class="lvl"><b id="snd-lvl"></b></i></button>
+    <button id="fs" type="button" title="Full screen (F)">Full screen</button>
+  </div>
+</header>
+
+<main>
+  <section class="side clamp" id="clamp" data-state="none" aria-live="polite">
+    <h2>Clamp</h2>
+    <svg viewBox="0 0 120 132" aria-hidden="true">
+      <rect x="36" y="2" width="48" height="26" rx="3" fill="currentColor"/>
+      <rect x="52" y="0" width="16" height="6" fill="currentColor"/>
+      <g class="jaw" id="jaw-l" style="transform-origin: 49px 26px"><path d="M43 24h12l-4 70 9 24-9 4-12-26z" fill="currentColor"/></g>
+      <g class="jaw" id="jaw-r" style="transform-origin: 71px 26px"><path d="M77 24H65l4 70-9 24 9 4 12-26z" fill="currentColor"/></g>
+    </svg>
+    <div><div class="word num" id="clamp-word">No data</div><div class="cmd" id="clamp-cmd">&nbsp;</div></div>
+    <dl class="kv">
+      <dt>Grip current</dt><dd class="num" id="clamp-a">–</dd>
+      <dt>Motor</dt><dd class="num" id="clamp-t">–</dd>
+    </dl>
+  </section>
+
+  <section class="view" id="view">
+    <img id="cam" alt="Robot camera">
+    <div class="nosignal" id="nosignal"><div><b id="ns-title">No camera picture</b><span id="ns-text">Connecting…</span></div></div>
+    <span class="camtag num" id="camtag" hidden></span>
+  </section>
+
+  <section class="side arm">
+    <h2>Arm</h2>
+    <div class="dial">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M8 74h84" stroke="#55585e" stroke-width="3"/>
+        <g class="link" id="pitch-target" style="opacity:.45"><path d="M50 50h40" stroke="#b8bbc0" stroke-width="2"/><circle cx="90" cy="50" r="3" fill="#b8bbc0"/></g>
+        <g class="link" id="pitch-link"><path d="M50 50h38" stroke="#f7f7f6" stroke-width="7" stroke-linecap="round"/></g>
+        <circle cx="50" cy="50" r="8" fill="#2c2d30" stroke="#f7f7f6" stroke-width="3"/>
+      </svg>
+      <div><div class="sub">Pitch</div><div class="val num" id="pitch">–</div><div class="sub num" id="pitch-t">&nbsp;</div></div>
+    </div>
+    <div class="dial">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="40" fill="none" stroke="#55585e" stroke-width="3"/>
+        <g class="link" id="roll-target" style="opacity:.45"><path d="M50 50V8" stroke="#b8bbc0" stroke-width="2"/></g>
+        <g class="link" id="roll-link"><path d="M50 50V14" stroke="#f7f7f6" stroke-width="7" stroke-linecap="round"/><path d="M38 50h24" stroke="#f7f7f6" stroke-width="7" stroke-linecap="round"/></g>
+        <circle cx="50" cy="50" r="5" fill="#2c2d30" stroke="#f7f7f6" stroke-width="2"/>
+      </svg>
+      <div><div class="sub">Roll</div><div class="val num" id="roll">–</div><div class="sub num" id="roll-t">&nbsp;</div></div>
+    </div>
+    <div class="preset">Preset <b class="num" id="preset">–</b></div>
+  </section>
+</main>
+
+<footer>
+  <div class="alerts" id="alerts"><span class="alert quiet">Connecting to the Pi…</span></div>
+  <div class="wheels" id="wheels" title="Wheel speed (rpm)"></div>
+</footer>
+
+<script src="/app.js"></script>
+<script>
+'use strict';
+const {$, esc, api, live, fmt, icons} = ER;
+let rules = null, score = null, status = null, robot = null, piOk = false;
+const LOW_VIN_V = 22.0;
+const HOT_C = 70;
+
+// ---------------------------------------------------------------- score + clock
+function renderScore(s) {
+  score = s;
+  ER.setClock(s.clock);
+  for (const t of ['red', 'blue']) {
+    $(`#s-${t}`).textContent = s.teams[t].total;
+    $(`#n-${t}`).textContent = s.match.teams[t];
+    $(`#us-${t}`).hidden = s.match.us !== t;
+    $(`#t-${t}`).classList.toggle('lead', s.leader === t || s.leader === null);
+  }
+}
+function tickClock() {
+  if (!rules || !score) return;
+  const e = ER.elapsed(), p = ER.phase(rules, e);
+  $('#time').textContent = ER.mmss(rules.round_s - e);
+  let warn = false, line = `<b>${esc(p.label)}</b>`;
+  if (p.id === 'protect' && p.left <= 10) { warn = true; line = `<b>Ramps open in ${ER.mmss(p.left)}</b>`; }
+  else if (p.id === 'free' && p.left <= 15) { warn = true; line = `<b>Back to your half in ${ER.mmss(p.left)}</b>`; }
+  else if (p.id === 'end') { warn = true; line = `<b>End time: your half, ramps closed</b>`; }
+  else if (p.id === 'free' || p.id === 'protect') line += ` <span class="num">${ER.mmss(p.left)}</span>`;
+  if (!ER.running() && p.id !== 'ready' && p.id !== 'over') line += ' (paused)';
+  const ph = $('#phase');
+  if (ph.innerHTML !== line) ph.innerHTML = line;
+  $('#clock').classList.toggle('warn', warn && ER.running());
+  const bars = $('#bars');
+  if (!bars.children.length) bars.innerHTML = rules.phases.map(q => `<i style="flex:${q.end - q.start}"><b></b></i>`).join('');
+  rules.phases.forEach((q, i) => {
+    const f = Math.max(0, Math.min(1, (e - q.start) / (q.end - q.start)));
+    bars.children[i].firstChild.style.width = `${f * 100}%`;
+  });
+}
+
+// ---------------------------------------------------------------- robot
+const CLAMP_WORDS = {open: 'Open', opening: 'Opening', closing: 'Closing', closed: 'Closed', offline: 'Offline', none: 'No data'};
+const JAW_DEG = {open: 22, opening: 11, closing: 11, closed: 0, offline: 11, none: 11};
+function renderClamp(c) {
+  const st = c ? c.state : 'none';
+  const el = $('#clamp');
+  el.dataset.state = st;
+  $('#clamp-word').textContent = CLAMP_WORDS[st] || st;
+  $('#clamp-cmd').textContent = !c ? ' ' : c.state === 'offline' ? 'Clamp motor not answering' : c.command === 'catch' ? 'Command: grip' : 'Command: release';
+  const d = JAW_DEG[st] ?? 11;
+  $('#jaw-l').style.transform = `rotate(${d}deg)`;
+  $('#jaw-r').style.transform = `rotate(${-d}deg)`;
+  $('#clamp-a').textContent = c && c.current_a != null ? `${fmt.num(Math.abs(c.current_a), 1)} A` : '–';
+  $('#clamp-t').textContent = c && c.temperature_c != null ? `${c.temperature_c} °C` : '–';
+}
+function renderArm(a) {
+  const set = (id, v) => { $(id).textContent = v; };
+  if (!a) { set('#pitch', '–'); set('#roll', '–'); set('#preset', '–'); return; }
+  set('#pitch', a.pitch_deg == null ? '–' : `${fmt.num(a.pitch_deg)}°`);
+  set('#pitch-t', a.pitch_target_deg == null ? '' : `target ${fmt.num(a.pitch_target_deg)}°`);
+  set('#roll', a.roll_deg == null ? '–' : `${fmt.num(a.roll_deg)}°`);
+  set('#roll-t', a.roll_target_deg == null ? '' : `target ${fmt.num(a.roll_target_deg)}°`);
+  set('#preset', a.attitude ?? '–');
+  $('#pitch-link').style.transform = `rotate(${-(a.pitch_deg || 0)}deg)`;
+  $('#pitch-target').style.transform = `rotate(${-(a.pitch_target_deg || 0)}deg)`;
+  $('#roll-link').style.transform = `rotate(${a.roll_deg || 0}deg)`;
+  $('#roll-target').style.transform = `rotate(${a.roll_target_deg || 0}deg)`;
+}
+function renderWheels(w) {
+  const el = $('#wheels');
+  if (!w) { el.innerHTML = ''; return; }
+  el.innerHTML = ['fl', 'fr', 'bl', 'br'].map(k => {
+    const v = w[k] ? w[k].speed_rpm : 0, f = Math.min(1, Math.abs(v) / 500) * 50;
+    return `<div class="wheel"><span>${k.toUpperCase()}</span><i><b style="left:${v >= 0 ? 50 : 50 - f}%;width:${f}%"></b></i></div>`;
+  }).join('');
+}
+
+// ---------------------------------------------------------------- health + warnings
+// robot data counts as current until ~100 ms after the next sample was due (this browser's clock, app.js)
+const robotDog = ER.watchdog(() => { renderClamp(null); renderArm(null); renderWheels(null); renderHealth(); });
+const fresh = () => !!robot && robotDog.alive;
+function renderHealth() {
+  const m = status && status.mcu, on = !!(m && m.online), connected = status && status.link.connected;
+  $('#h-pi').className = 'dot ' + (piOk ? 'good' : 'critical');
+  $('#h-mcu').className = 'dot ' + (on ? (m.power_name === 'good' ? 'good' : 'warning') : 'critical');
+  $('#h-mcu-t').textContent = !connected ? 'Robot: no link' : on ? 'Robot' : 'Robot off';
+  const rc = fresh() && robot.remote;
+  $('#h-rc').className = 'dot ' + (!rc ? '' : rc.state === 'ok' ? (rc.enabled ? 'good' : 'warning') : 'critical');
+  $('#h-vin').textContent = m && m.vin_mv > 3000 ? `${fmt.num(m.vin_mv / 1000, 1)} V` : '– V';
+
+  const out = [];
+  if (!piOk) out.push(['critical', 'No connection to the Pi']);
+  else if (status && !connected) out.push(['critical', 'Pi has no USB link to the robot']);
+  else if (status && !on) out.push(['warning', 'Robot power is off']);
+  if (piOk && on && fresh()) {
+    const r = robot;
+    if (r.remote && r.remote.state !== 'ok') out.push(['critical', `Remote ${r.remote.state}`]);
+    else if (r.remote && r.remote.enabled === false) out.push(['warning', 'Robot disabled by the remote']);
+    if (r.clamp && !r.clamp.online) out.push(['critical', 'Clamp motor offline']);
+    if (r.arm) {
+      if (r.arm.pitch_online === false) out.push(['critical', 'Pitch motor offline']);
+      else if (r.arm.pitch_motor_state && !['enabled', 'disabled'].includes(r.arm.pitch_motor_state)) out.push(['critical', `Pitch motor: ${r.arm.pitch_motor_state}`]);
+      if (r.arm.roll_online === false) out.push(['critical', 'Roll motor offline']);
+      if (r.arm.pitch_temperature_c >= HOT_C) out.push(['warning', `Pitch motor ${r.arm.pitch_temperature_c} °C`]);
+    }
+    if (r.clamp && r.clamp.temperature_c >= HOT_C) out.push(['warning', `Clamp motor ${r.clamp.temperature_c} °C`]);
+    for (const [k, w] of Object.entries(r.wheels || {})) if (w.temperature_c >= HOT_C) out.push(['warning', `Wheel ${k.toUpperCase()} ${w.temperature_c} °C`]);
+  }
+  if (on && m.power_name === 'good' && m.vin_mv < LOW_VIN_V * 1000) out.push(['warning', `Battery low: ${fmt.num(m.vin_mv / 1000, 1)} V`]);
+  if (on && m.power_name === 'fail') out.push(['critical', 'Input power failing']);
+  const cam = status && status.camera;
+  if (cam && cam.state === 'error') out.push(['warning', `Camera: ${cam.error}`]);
+  const html = out.length ? out.map(([k, t]) => `<span class="alert ${k}">${esc(t)}</span>`).join('') : '<span class="alert quiet">No warnings</span>';
+  const el = $('#alerts');
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
+
+// ---------------------------------------------------------------- camera
+const cam = $('#cam');
+let camOk = false, camRetry = null;
+function camStart() {
+  clearTimeout(camRetry);
+  cam.src = `/api/camera/stream.mjpg?t=${Date.now()}`;
+}
+cam.addEventListener('load', () => { camOk = true; fitCam(); });
+cam.addEventListener('error', () => { camOk = false; clearTimeout(camRetry); camRetry = setTimeout(camStart, 2000); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { cam.removeAttribute('src'); } else camStart(); });
+function fitCam() {
+  const c = status && status.camera, box = $('#view');
+  const rot = c ? c.rotate : 0, flip = c && c.flip;
+  const a = c && c.active ? c.active.width / c.active.height : (cam.naturalWidth && cam.naturalHeight ? cam.naturalWidth / cam.naturalHeight : 4 / 3);
+  const side = rot === 90 || rot === 270, ar = side ? 1 / a : a;
+  let w = box.clientWidth, h = w / ar;
+  if (h > box.clientHeight) { h = box.clientHeight; w = h * ar; }
+  cam.style.width = `${side ? h : w}px`;
+  cam.style.height = `${side ? w : h}px`;
+  cam.style.transform = `rotate(${rot}deg)${flip ? ' scaleX(-1)' : ''}`;
+}
+window.addEventListener('resize', fitCam);
+function renderCamera() {
+  const c = status && status.camera;
+  const live = c && c.state === 'live' && camOk;
+  $('#nosignal').hidden = live;
+  if (!live) {
+    $('#ns-title').textContent = !piOk ? 'No connection to the Pi' : 'No camera picture';
+    $('#ns-text').textContent = !c ? 'Connecting…' : c.state === 'off' ? 'Camera switched off in the monitor page' :
+      c.state === 'error' ? c.error : 'Starting the camera…';
+  }
+  const tag = $('#camtag');
+  tag.hidden = !live;
+  if (live) tag.textContent = `${c.active ? c.active.width + '×' + c.active.height : ''} ${fmt.num(c.fps)} fps`;
+  fitCam();
+}
+
+// ---------------------------------------------------------------- sound (the robot's microphone)
+let soundWanted = localStorage.getItem('er.sound') === '1', soundLevel = 0, unlockedAt = 0;
+const player = ER.pcmPlayer('/api/mic/stream.pcm', {
+  onLevel: p => { soundLevel = Math.max(soundLevel, p); },
+  onState: () => renderSound(),
+});
+const micRate = () => (status && status.mic && status.mic.config.rate) || 16000;
+function setSound(on) {
+  soundWanted = on;
+  localStorage.setItem('er.sound', on ? '1' : '0');
+  if (on) player.start(micRate()); else player.stop();
+  renderSound();
+}
+function renderSound() {
+  const m = status && status.mic;
+  let text = 'Sound off', cls = '';
+  if (soundWanted) {
+    if (player.blocked) { text = 'Tap for sound'; cls = 'wait'; }
+    else if (m && m.state === 'off') { text = 'Mic switched off'; cls = 'wait'; }
+    else if (m && m.state === 'error') { text = 'No microphone'; cls = 'wait'; }
+    else { text = 'Sound on'; cls = 'on'; }
+  }
+  const b = $('#snd');
+  if (b.className !== cls) b.className = cls;
+  if ($('#snd-t').textContent !== text) $('#snd-t').textContent = text;
+}
+function meter() {  // peak level of the last frame, in dB (-60 .. 0) as the bar width
+  const db = 20 * Math.log10(Math.max(soundLevel, 1e-4));
+  $('#snd-lvl').style.width = `${soundWanted ? Math.max(0, Math.min(100, (db + 60) / 60 * 100)) : 0}%`;
+  soundLevel *= 0.6;
+  requestAnimationFrame(meter);
+}
+// a browser plays sound only after a click or key press on the page: the first one starts it
+function unlock() { if (player.blocked) { player.resume(); unlockedAt = performance.now(); setTimeout(renderSound, 150); } }
+document.addEventListener('pointerdown', unlock, true);
+document.addEventListener('keydown', unlock, true);
+$('#snd').addEventListener('click', () => {
+  if (soundWanted && performance.now() - unlockedAt < 600) return;  // this tap just unlocked the sound
+  setSound(!soundWanted);
+});
+
+// ---------------------------------------------------------------- live
+async function init() {
+  rules = await api('GET', '/api/score/rules');
+  live(['status', 'robot', 'score'], {
+    status: s => { status = s; renderHealth(); renderCamera(); renderSound(); },
+    robot: r => { robot = r; robotDog.beat(); renderClamp(r.clamp); renderArm(r.arm); renderWheels(r.wheels); },
+    score: renderScore,
+  }, ok => {
+    const back = ok && !piOk;
+    piOk = ok;
+    renderHealth(); renderCamera();
+    if (back) camStart();  // the Pi restarted: the old picture stream is gone
+  });
+  setInterval(tickClock, 200);
+  setInterval(renderHealth, 1000);
+  if (soundWanted) player.start(micRate());  // waits for the first tap if the browser asks for one
+  renderSound();
+  meter();
+}
+$('#fs').addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
+document.addEventListener('keydown', e => {
+  if (e.key === 'f' || e.key === 'F') $('#fs').click();
+  if ((e.key === 'm' || e.key === 'M') && !(soundWanted && performance.now() - unlockedAt < 600)) setSound(!soundWanted);
+});
+init().catch(() => setTimeout(() => location.reload(), 3000));
+</script>
+</body>
+</html>

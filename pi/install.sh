@@ -22,6 +22,9 @@ fi
 if ! id -nG | grep -qw dialout; then
     echo "!! $USER cannot open the serial port: sudo usermod -aG dialout $USER (then reboot)"
 fi
+if ! id -nG | grep -qw video; then
+    echo "!! $USER cannot open the USB camera: sudo usermod -aG video $USER (then reboot)"
+fi
 
 mkdir -p "$DIR/data/media" "$UNIT_DIR"
 sed "s|@DIR@|$DIR|g" "$DIR/systemd/erlink.service" > "$UNIT_DIR/erlink.service"

@@ -1,6 +1,7 @@
 """
 Configuration: defaults below, overridden by config.json next to the package (optional, never touched by
-deploy.py), plus a state file for settings changed through the API (strip, scene, brightness, volume).
+deploy.py), plus a state file for settings changed through the API (strip, scene, brightness, volume,
+camera, clamp indicator, the match score).
 Relative paths are relative to the install directory (the folder that contains the erlink package).
 """
 
@@ -38,8 +39,12 @@ DEFAULTS = {
         "max_brightness": 0.3,   # API requests above this are clamped
         "current_limit_a": 4.0,  # frames are dimmed when their estimated current is above this (0 = off)
         "font": None,            # TTF / TTC for text scenes, None = first available CJK / DejaVu font
+        # clamp state as a size x size square in the top-left corner, over everything except playing media.
+        # Colors per state (None = not shown); enabled can be switched in the dashboard (kept in the state file)
+        "clamp_indicator": {"enabled": True, "size": 3, "open": "#00ff00", "moving": "#ffc000",
+                            "closed": "#ff0000", "offline": None},
     },
-    "scene": {"type": "off"},    # idle content of the matrix: off / solid / text / image
+    "scene": {"type": "off"},    # idle content of the matrix: off / solid / text / image / score
     "audio": {"volume": 1.0, "duty_center": 0.5, "ramp_ms": 15},
     "media": {
         "dir": "data/media",     # files the API can list / play by name
@@ -54,6 +59,23 @@ DEFAULTS = {
         "max_mcu_uptime_s": 10,  # first contact after the daemon started: only play for a fresh MCU boot
     },
     "strip": None,               # initial strip config (see strip.py), None = MCU default (dim rainbow)
+    "camera": {                  # USB camera for the operator page (camera.py); settings also in the dashboard
+        "enabled": True,
+        "device": "auto",        # auto = first USB camera (/dev/v4l/by-id/...), a /dev/video* path, or "test"
+        "width": 640, "height": 480, "fps": 30,
+        "format": "auto",        # auto = the camera's MJPEG if it has one (no CPU), else raw encoded here
+        "quality": 0,            # 0 = pass the camera's MJPEG through, 2..31 = re-encode (lower = better, CPU)
+        "rotate": 0, "flip": False,  # how the picture is turned / mirrored in the browser (camera mounting)
+        "idle_stop_s": 10,       # the camera stops this long after the last viewer left
+        "max_clients": 4,
+    },
+    "mic": {                     # microphone sound for the pages (mic.py), e.g. the camera's own
+        "enabled": True,
+        "device": "auto",        # auto = the camera's microphone, else the first USB one; plughw:CARD=...,DEV=0; "test"
+        "rate": 16000,           # Hz, mono 16 bit (32 KB/s per listener at 16 kHz)
+        "idle_stop_s": 10,
+        "max_clients": 4,
+    },
     "debug": {"period_ms": 100, "log_lines": 500},
     "api": {"host": "0.0.0.0", "port": 8765, "cors": True},
     "state_file": "data/state.json",

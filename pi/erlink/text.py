@@ -386,5 +386,6 @@ class TextScene(Scene):
         return {"type": "text", **{k: v for k, v in self.params.items() if k != "type"}}
 
     def info(self):
-        return {"mode": self.mode_resolved, "fonts": self.fonts_used, "size": self.size, "width_px": self.width_px,
-                "temporary": self.temporary, "duration_s": self.duration_s, "loops": self.loops}
+        return {"type": "text", "mode": self.mode_resolved, "fonts": self.fonts_used, "size": self.size,
+                "width_px": self.width_px, "temporary": self.temporary, "duration_s": self.duration_s,
+                "loops": self.loops}
