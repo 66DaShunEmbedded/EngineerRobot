@@ -38,6 +38,8 @@ void ChassisController::setTargetVelocity(float vx, float vy, float wz)
 
 void ChassisController::ramp2d(float vx, float vy)
 {
+    float max_accel2  = max_accel / config_.k;
+    float max_jerk2   = max_jerk / config_.k;
     float dvx         = vx - curr_vx;
     float dvy         = vy - curr_vy;
     float dv_norm     = sqrtf(dvx * dvx + dvy * dvy);
@@ -52,8 +54,8 @@ void ChassisController::ramp2d(float vx, float vy)
         return;
     }
 
-    float a_stop_envelope = sqrtf(2.0f * max_jerk * dv_norm);
-    float a_des_mag       = (a_stop_envelope < max_accel) ? a_stop_envelope : max_accel;
+    float a_stop_envelope = sqrtf(2.0f * max_jerk2 * dv_norm);
+    float a_des_mag       = (a_stop_envelope < max_accel2) ? a_stop_envelope : max_accel2;
 
     float ax_des = 0.0f, ay_des = 0.0f;
     if (dv_norm > 1e-4f)
@@ -65,7 +67,7 @@ void ChassisController::ramp2d(float vx, float vy)
     float dax     = ax_des - curr_ax;
     float day     = ay_des - curr_ay;
     float da_norm = sqrtf(dax * dax + day * day);
-    float max_da  = max_jerk * 0.001f;
+    float max_da  = max_jerk2 * 0.001f;
 
     if (da_norm > max_da)
     {

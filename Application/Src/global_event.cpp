@@ -25,6 +25,9 @@ void RxCompleteCallback(UART_HandleTypeDef *huart, uint16_t Size)
     }
 }
 
+Hardware::Motor::Feedback *feedback    = &devices.arm_roll.feedback_;
+Hardware::DMJ4310::Feedback *feedback2 = &devices.arm_pitch.dmFeedback;
+
 bool enabled               = false;
 bool released              = true;
 uint8_t arm_attitude_index = 0;
@@ -84,6 +87,8 @@ void armTask(void *parameter)
         if (devices.arm_pitch.dmFeedback.state != 1 && devices.arm_pitch.isConnected())
         {
             devices.arm_pitch.clearFault();
+            HAL_CAN_Stop(&hcan);
+            HAL_CAN_Start(&hcan);
             devices.arm_pitch.enable();
         }
         else if (!devices.arm_pitch.isConnected())
@@ -93,32 +98,82 @@ void armTask(void *parameter)
 
         if (enabled && released && devices.ibus.current_state == Hardware::OK)
         {
+            chassis.config_.k              = 1.0f;
+            DIR dir                        = DIR::MID;
+            static DIR roll_dir            = DIR::MID;
+            static uint32_t cnt_dir        = 0;
             static uint16_t last_channel_4 = devices.ibus.channels[4];
-            float roll_delta               = clamp((last_channel_4 - devices.ibus.channels[4]), -50, 50) * 0.01f;
-            float roll                     = arm.roll + roll_delta;
-            arm.setRoll(roll);
+            float delta                    = last_channel_4 - devices.ibus.channels[4];
+            if (delta < -10)
+            {
+                dir = DIR::RIGHT;
+            }
+            else if (delta > 10)
+            {
+                dir = DIR::LEFT;
+            }
             last_channel_4 = devices.ibus.channels[4];
             if (devices.ibus.channels[8] > 1975)
             {
+                roll_dir = DIR::MID;
+                cnt_dir  = 0;
                 if (devices.ibus.channels[6] > 1975)
                     arm.setAttitudes(2);
                 else if (devices.ibus.channels[7] > 1975)
                     arm.setAttitudes(3);
                 else
+                {
                     arm.setAttitudes(4);
+                    chassis.config_.k = 2.2f;
+                }
             }
             else if (devices.ibus.channels[8] < 1025)
             {
-                arm.setAttitudes(0);
+                dir      = DIR::MID;
+                roll_dir = DIR::MID;
+                cnt_dir  = 0;
+                if (devices.ibus.channels[5] < 1200)
+                {
+                    arm.setAttitudes(5);
+                    arm.picking_golden_ore = true;
+                }
+                else
+                    arm.setAttitudes(0);
             }
             else
-                arm.setAttitudes(1);
+            {
+                if (arm.picking_golden_ore)
+                    arm.setAttitudes(6);
+                else
+                    arm.setAttitudes(1);
+                if (dir != DIR::MID && dir != roll_dir)
+                {
+                    roll_dir = dir;
+                    cnt_dir  = 0;
+                }
+                if (roll_dir != DIR::MID)
+                {
+                    if (cnt_dir < 20)
+                        cnt_dir++;
+                    if (cnt_dir < 20)
+                        arm.setPitch(attitudes[1][0]);
+                    else
+                    {
+                        arm.setPitch(attitudes[1][0] - 0.5);
+                        if (roll_dir == DIR::LEFT)
+                            arm.setRoll(1.47);
+                        if (roll_dir == DIR::RIGHT)
+                            arm.setRoll(-1.37);
+                    }
+                }
+            }
 
             if (devices.ibus.channels[9] > 1800)
                 arm.releases();
             else
                 arm.catches();
-            if (std::abs(devices.ibus.channels[0] - 1500) < 20)
+
+            if (fabs(devices.ibus.channels[0] - 1500) < 20)
             {
                 if (devices.ibus.channels[1] > 1900)
                 {
@@ -129,16 +184,6 @@ void armTask(void *parameter)
                     arm.setPitch(arm.pitch - 0.01f);
                 }
             }
-            // if (devices.ibus.channels[6] > 1975)
-            // {
-            //     float pitch_delta = (devices.ibus.channels[1] - 1500) / 500.0 * 0.02f;
-            //     float pitch       = arm.pitch - pitch_delta;
-            //     arm.setPitch(pitch);
-            // }
-            // if (devices.ibus.channels[7] < 1025)
-            // {
-            //     arm.setRoll(0.0);
-            // }
         }
         vTaskDelay(pdMS_TO_TICKS(5));
     }
@@ -152,7 +197,7 @@ void remoterTask(void *parameter)
     while (1)
     {
         devices.ibus.update();
-        if (devices.ibus.channels[0] < 1010 && devices.ibus.channels[1] < 1010 && devices.ibus.channels[2] < 1010 &&
+        if (devices.ibus.channels[0] < 1010 && devices.ibus.channels[1] < 1010 && devices.ibus.channels[2] < 1050 &&
             devices.ibus.channels[3] > 1975)
         {
             if (released)
@@ -190,7 +235,7 @@ void canBusTask(void *parameter)
 
     while (1)
     {
-        devices.canbus.update();
+        // devices.canbus.update();
         vTaskDelay(pdMS_TO_TICKS(1));
     }
 }

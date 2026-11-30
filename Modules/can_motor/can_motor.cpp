@@ -95,20 +95,29 @@ HAL_StatusTypeDef CAN::addTxFrame(uint32_t frameId, const uint8_t *data, uint8_t
     if (data == nullptr || length > 8)
         return HAL_ERROR;
 
+    if (HAL_CAN_GetTxMailboxesFreeLevel(handle_) == 0)
+        return HAL_ERROR;
+
     taskENTER_CRITICAL();
-    if (txFrameCount_ >= MaxTxFrames)
-    {
-        taskEXIT_CRITICAL();
-        return HAL_ERROR;  // 队列已满
-    }
+    // if (txFrameCount_ >= MaxTxFrames)
+    // {
+    //     taskEXIT_CRITICAL();
+    //     return HAL_ERROR;  // 队列已满
+    // }
 
-    // 【修复Bug 1】深拷贝 8 字节数据到队列中，调用方的栈变量销毁也不怕！
-    txFrames_[txHead_].id     = frameId;
-    txFrames_[txHead_].length = length;
-    memcpy(txFrames_[txHead_].data, data, length);
+    // txFrames_[txHead_].id     = frameId;
+    // txFrames_[txHead_].length = length;
+    // memcpy(txFrames_[txHead_].data, data, length);
 
-    txHead_ = (txHead_ + 1) % MaxTxFrames;
-    txFrameCount_++;
+    uint32_t mailbox;
+    CAN_TxHeaderTypeDef header = {};
+    header.StdId               = frameId;
+    header.IDE                 = CAN_ID_STD;
+    header.RTR                 = CAN_RTR_DATA;
+    header.DLC                 = length;
+    header.TransmitGlobalTime  = DISABLE;
+
+    HAL_CAN_AddTxMessage(handle_, &header, data, &mailbox);
     taskEXIT_CRITICAL();
 
     return HAL_OK;
@@ -116,7 +125,6 @@ HAL_StatusTypeDef CAN::addTxFrame(uint32_t frameId, const uint8_t *data, uint8_t
 
 void CAN::update()
 {
-    // 【修复Bug 2 & 4】只要队列里有帧，且 STM32 的 3 个硬件邮箱还有空位，就连续塞入硬件发送！
     while (txFrameCount_ > 0 && HAL_CAN_GetTxMailboxesFreeLevel(handle_) > 0)
     {
         taskENTER_CRITICAL();
@@ -141,6 +149,13 @@ void CAN::update()
 
         HAL_CAN_AddTxMessage(handle_, &header, txFrame.data, &mailbox);
     }
+}
+
+void CAN::clearMailBox()
+{
+    HAL_CAN_AbortTxRequest(handle_, CAN_TX_MAILBOX0);
+    HAL_CAN_AbortTxRequest(handle_, CAN_TX_MAILBOX1);
+    HAL_CAN_AbortTxRequest(handle_, CAN_TX_MAILBOX2);
 }
 
 bool Motor::receiveFrame(const CAN_RxHeaderTypeDef &header, const uint8_t data[8])
