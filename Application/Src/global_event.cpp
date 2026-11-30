@@ -197,7 +197,7 @@ void remoterTask(void *parameter)
     while (1)
     {
         devices.ibus.update();
-        if (devices.ibus.channels[0] < 1010 && devices.ibus.channels[1] < 1010 && devices.ibus.channels[2] < 1010 &&
+        if (devices.ibus.channels[0] < 1010 && devices.ibus.channels[1] < 1010 && devices.ibus.channels[2] < 1050 &&
             devices.ibus.channels[3] > 1975)
         {
             if (released)

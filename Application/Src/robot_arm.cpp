@@ -93,7 +93,7 @@ void RobotArmController::update()
         if (catching)
             arm_roll.pidPos.updatePidConfig(1200, 0, 100);
         else
-            arm_roll.pidPos.updatePidConfig(1200, 20, 100);
+            arm_roll.pidPos.updatePidConfig(1200, 0, 100);
 
         static float smooth_pitch = 0.0f;
         if (cnt_movement < threshold)
